@@ -272,6 +272,39 @@ def save_shadows(db, cfg, now, cands):
     return n
 
 
+def export_candidates(cfg, now, cands) -> int:
+    """Γράφει docs/candidates.json: ΟΛΕΣ οι σημερινές επιλογές με την πιθανότητα που τους δίνει το bot (για την καρτέλα «🔍 Έλεγχος δελτίου»,
+    όπου ο χρήστης ελέγχει δικά του δελτία). Μόνο δημόσια δεδομένα αγώνων — τίποτα προσωπικό."""
+    import json as _j
+    rows = []
+    for kind in ("with_odds", "fair"):
+        for c in cands.get(kind, []):
+            if c.get("p") is None:
+                continue
+            r = {"id": c["match_id"], "h": c["home"], "a": c["away"], "ko": c["kickoff"], "lg": c.get("league_name") or c.get("league"),
+                 "sp": c.get("sport"), "lb": c.get("label"), "mk": c.get("market"), "p": round(float(c["p"]), 3)}
+            if c.get("p_market") is not None:
+                r["pq"] = round(float(c["p_market"]), 3)
+            if c.get("odds"):
+                r["o"] = round(float(c["odds"]), 2)
+            elif c.get("fair_odds"):
+                r["fo"] = round(float(c["fair_odds"]), 2)
+            if c.get("q_sharp"):
+                r["sh"] = 1
+            bl = c.get("blocked") or ()
+            if "recommended" in bl or "safe" in bl:
+                r["w"] = 1                      # δεν μπαίνει σε Προτεινόμενο/Safe (αδύναμη αγορά / κανόνες)
+            wn = [x for x in (c.get("warnings") or []) if x]
+            if wn:
+                r["wn"] = str(wn[0])[:120]
+            rows.append(r)
+    rows.sort(key=lambda r: (r["ko"], r["h"], -r["p"]))
+    os.makedirs(cfg["reports_dir"], exist_ok=True)
+    with open(os.path.join(cfg["reports_dir"], "candidates.json"), "w", encoding="utf-8") as f:
+        f.write(_j.dumps({"generated": iso(now), "n": len(rows), "rows": rows}, ensure_ascii=False, separators=(",", ":")))
+    return len(rows)
+
+
 def save_value_scan(db, cfg, now, cands):
     """«Αναζήτηση αξίας» (σκιώδες πείραμα, list_name = shadow_vscan, ΜΟΝΑ στοιχήματα 1 μονάδας): επιλογές όπου η τιμή του Stoiximan είναι
     ΨΗΛΟΤΕΡΗ από τη δίκαιη τιμή του Pinnacle (edge = τιμή_stx × p_pinnacle − 1 ≥ `value_scan.min_edge`). Δεν εμφανίζεται ως πρόταση·
@@ -518,6 +551,11 @@ def main(argv=None):
             log.warning("Επίπεδο %s: %s", tier, e)
 
     _do_tier("strong", "~s")           # ΣΕΙΡΑ: πρώτα «Υψηλή πιθανότητα» (τα πιο σίγουρα), μετά το κύριο («Μέση»), τελευταίο το «Χαμηλή» — κάθε επίπεδο με ΔΙΑΦΟΡΕΤΙΚΟΥΣ αγώνες
+    try:
+        n_c = export_candidates(cfg, now, cands)
+        log.info("Έλεγχος δελτίου: %d επιλογές στο candidates.json", n_c)
+    except Exception as e:
+        log.warning("candidates.json: %s", e)
     save_lists(db, cfg, now, lists, cands=cands)
     try:
         n_ex = save_extras(db, cfg, now, cands)

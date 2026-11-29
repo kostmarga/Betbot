@@ -911,7 +911,10 @@ SHOT_JS = r"""
     if(b.date)return run(true,0.42)||run(false,0.55);      // η ώρα μπορεί να διαβαστεί λάθος (π.χ. 15:30 αντί 19:30)
     return run(false,0.7);};
   function pickFor(b,sel,mk,mm){ var rows=mm.m.rows, side=null, t=norm(sel);
-    function ouPick(kind){var n=String(sel).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/(over|under|ανω|κατω)\D{0,4}(\d{1,3}(?:[.,]\d)?)/); if(!n)return null; var dir=/^(over|ανω)/.test(n[1])?'over':'under', line=parseFloat(n[2].replace(',','.'));
+    function ouPick(kind){var low=String(sel).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''), n=low.match(/(over|under|ανω|κατω)\D{0,4}(\d{1,3}(?:[.,]\d)?)/), dir,line;
+      if(n){dir=/^(over|ανω)/.test(n[1])?'over':'under'; line=parseFloat(n[2].replace(',','.'));}
+      else{ var num=low.match(/(\d{1,2}[.,]\d)/), wd=(low.match(/[a-zα-ω]{2,}/)||[''])[0]; if(!num||!wd)return null;      // το OCR κατέστρεψε τη λέξη (π.χ. «Ονε: 1.5»): πλησιέστερο στο over/under
+        var lat=wd.replace(/[α-ω]/g,function(c){return GR[c]||'';}); dir=lev(lat,'over')<=lev(lat,'under')?'over':'under'; line=parseFloat(num[1].replace(',','.')); }
       if(line===Math.floor(line))line=line+0.5;      // το OCR συχνά χάνει την υποδιαστολή («over1s» = Over 1.5)
       var cands=rows.filter(function(c){var lb=norm(c.lb); var isC=/κορνερ/.test(lb),isK=/καρτ/.test(lb),isT=/πλαγι/.test(lb); var m=String(c.lb).toLowerCase().match(/(over|under)\s+(\d+(?:[.,]\d)?)/); if(!m||m[1]!==dir||Math.abs(parseFloat(m[2].replace(',','.'))-line)>0.01)return false;
         if(kind==='corn')return isC; if(kind==='card')return isK; if(kind==='goal')return !isC&&!isK&&!isT; return true;});
@@ -947,7 +950,7 @@ SHOT_JS = r"""
     out.innerHTML='<p class="muted">Αναγνώρισα '+res.length+' γραμμές. Έλεγξε την επιλογή κάθε γραμμής (μπορεί να χρειαστεί διόρθωση) και πάτα «Προσθήκη».</p>'+res.map(function(r,i){
       if(r.unmatched)return '<div class="chkrow"><div><b>❓ '+esc(r.teams.join(' – ')||r.title)+'</b><div class="muted">'+esc(r.title)+(r.odds?' @'+r.odds.toFixed(2):'')+' — δεν βρήκα αυτόν τον αγώνα στη λίστα του bot (έχει ήδη ξεκινήσει, είναι άλλη διοργάνωση ή δεν τον καλύπτω).</div></div></div>';
       var opt=r.opts.map(function(c,j){return '<option value="'+j+'"'+(r.pick===c?' selected':'')+'>'+esc(c.lb)+(c.o?' @'+c.o.toFixed(2):'')+' — '+Math.round(c.p*100)+'%</option>';}).join('');
-      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+(r.bb?' · Bet Builder':'')+'</div>'+(r.pick&&r.odds?'<div>'+(r.odds>=1/r.pick.p?'✅':'⚠️')+' η τιμή σου '+r.odds.toFixed(2)+' · δίκαιη τιμή '+(1/r.pick.p).toFixed(2)+'</div>':'')+
+      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+(r.bb?' · Bet Builder':'')+(r.m.rows[0]&&r.m.rows[0].st?' · ⏱ ο αγώνας έχει ήδη ξεκινήσει (πιθανότητα όπως ήταν πριν την έναρξη)':'')+'</div>'+(r.pick&&r.odds?'<div>'+(r.odds>=1/r.pick.p?'✅':'⚠️')+' η τιμή σου '+r.odds.toFixed(2)+' · δίκαιη τιμή '+(1/r.pick.p).toFixed(2)+'</div>':'')+
         '<select data-sel="'+i+'" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink)">'+(r.pick?'':'<option value="-1" selected>— διάλεξε επιλογή —</option>')+opt+'</select></div></div>';}).join('')+
       '<p><button type="button" id="shot-add" style="padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--ink);color:var(--plane)">Προσθήκη στο δελτίο μου</button></p>';
     document.getElementById('shot-add').onclick=function(){var sels=out.querySelectorAll('select[data-sel]'),added=0; Array.prototype.forEach.call(sels,function(s){var i=+s.getAttribute('data-sel'),j=+s.value; if(j<0)return; var c=window.__shotRes[i].opts[j]; if(c&&window.__chkAdd(c))added++;}); st.textContent='Προστέθηκαν '+added+' σκέλη στο «Το δελτίο μου» πάνω.'; window.scrollTo({top:root.offsetTop,behavior:'smooth'});};
@@ -955,10 +958,10 @@ SHOT_JS = r"""
   inp.addEventListener('change',function(){var f=inp.files&&inp.files[0]; if(!f)return; out.innerHTML=''; st.textContent='Φορτώνω το εργαλείο ανάγνωσης…';
     var rows=window.__chkRows&&window.__chkRows(); if(!rows||!rows.length){st.textContent='Δεν έχουν φορτωθεί ακόμα οι σημερινές επιλογές. Περίμενε λίγο και ξαναδοκίμασε.';return;}
     loadTess(function(){prep(f,function(canvas){st.textContent='Διαβάζω το screenshot… (10–40 δευτερόλεπτα, την πρώτη φορά κατεβαίνουν τα δεδομένα γλώσσας)';
-      Tesseract.recognize(canvas,'ell+eng',{logger:function(m){if(m.status==='recognizing text')st.textContent='Διαβάζω το screenshot… '+Math.round((m.progress||0)*100)+'%';}}).then(function(r){
+      Tesseract.recognize(canvas,'ell+eng',{langPath:'tessdata',gzip:true,logger:function(m){if(m.status==='recognizing text')st.textContent='Διαβάζω το screenshot… '+Math.round((m.progress||0)*100)+'%';}}).then(function(r){
         var lines=(r.data.lines||[]).map(function(l){return l.text.trim();}).filter(Boolean);
         if(!lines.length)lines=String(r.data.text||'').split('\n').filter(Boolean);
-        window.__shotLines=lines; st.textContent='Έτοιμο.';
+        window.__shotLines=lines; st.textContent='Έτοιμο.'; window.__shotDbg=function(){var d=document.getElementById('shot-dbg'); if(!d){d=document.createElement('details'); d.id='shot-dbg'; out.parentNode.insertBefore(d,out.nextSibling);} d.innerHTML='<summary class="muted">Τι διάβασε η εφαρμογή από την εικόνα</summary><pre style="white-space:pre-wrap;font-size:12px">'+esc(lines.join('\n'))+'</pre>';}; window.__shotDbg();
         var sx=window.__stxParse(lines,rows);
         if(sx.n>=2){show(sx.res,r.data.text);} else {show(window.__shotParse(lines,rows),r.data.text);}
       }).catch(function(e){st.textContent='Αποτυχία ανάγνωσης: '+e;});});});

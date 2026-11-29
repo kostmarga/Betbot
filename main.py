@@ -353,6 +353,7 @@ def save_extras(db, cfg, now, cands, tier=None, suffix=""):
         for h in db.conn.execute("SELECT legs_json FROM slips WHERE list_name=? AND created_at>=? AND slip_id NOT LIKE ?", (name, iso(now - timedelta(hours=40)), f"{day}#%")):
             used |= {l["match_id"] for l in _j.loads(h["legs_json"])}      # χθεσινό δελτίο που παίζεται ακόμα
         used |= saturated_matches(db, cfg, now, lid)     # και αγώνες άλλων κατηγοριών / που έχουν φτάσει το όριο της κατηγορίας
+        used |= tier_used_matches(db, cfg, now, lid, suffix)     # και αγώνες των ΑΛΛΩΝ επιπέδων ρίσκου της ίδιας κατηγορίας (29/11/2026)
         try:
             alt = selector.build_lists(cands, cfg_t, exclude=used)
         except Exception as e:

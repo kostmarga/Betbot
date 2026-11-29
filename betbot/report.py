@@ -805,6 +805,8 @@ CHECK_JS = r"""
     if(r){mine.splice(+r.getAttribute('data-rm'),1);save();render();}
     if(c){mine=[];save();render();}
   });
+  window.__chkRows=function(){return rows;};
+  window.__chkAdd=function(x){ if(mine.some(function(m){return rid(m)===rid(x);}))return false; mine.push(x); save(); render(); return true; };
   document.getElementById('chk-q').addEventListener('input',function(e){q=e.target.value;render();});
   fetch('candidates.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     rows=j.rows||[]; document.getElementById('chk-gen').textContent=rows.length+' επιλογές · ενημερώθηκε '+new Date(j.generated).toLocaleString('el-GR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
@@ -812,6 +814,86 @@ CHECK_JS = r"""
     render();
   }).catch(function(){document.getElementById('chk-gen').textContent='Δεν φορτώθηκαν τα δεδομένα (άνοιξε τη σελίδα από το site, όχι από αρχείο).';});
 })();
+"""
+
+SHOT_JS = r"""
+(function(){
+  var root=document.getElementById('chk'); if(!root) return;
+  var inp=document.getElementById('shot-in'), st=document.getElementById('shot-st'), out=document.getElementById('shot-out');
+  if(!inp) return;
+  var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  var norm=function(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9α-ωͰ-Ͽ ]+/g,' ').replace(/\s+/g,' ').trim();};
+  function lev(a,b){var m=a.length,n=b.length; if(!m)return n; if(!n)return m; var d=[],i,j; for(i=0;i<=m;i++){d[i]=[i];} for(j=1;j<=n;j++){d[0][j]=j;}
+    for(i=1;i<=m;i++)for(j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));} return d[m][n];}
+  function sim(a,b){var L=Math.max(a.length,b.length); return L?1-lev(a,b)/L:0;}
+  var STOP={fc:1,cf:1,sc:1,ac:1,as:1,afc:1,real:0,club:0,city:0,united:0,de:1,la:1,el:1,sk:1,fk:1,sv:1,vfl:1,vfb:1,tsg:1,rc:1,cd:1,ud:1,sd:1,us:1,ss:1,bk:1,if:1,ik:1};
+  // τι ποσοστό των «ουσιωδών» λέξεων μιας ομάδας εμφανίζεται (θολά) μέσα στο κείμενο της γραμμής
+  function teamScore(team,text){var toks=norm(team).split(' ').filter(function(t){return t.length>=3&&!STOP[t];}); if(!toks.length)toks=norm(team).split(' ').filter(Boolean); if(!toks.length)return 0;
+    var words=text.split(' '),hit=0; toks.forEach(function(t){var best=0; for(var i=0;i<words.length;i++){var w=words[i]; if(w.length<2)continue; var s=w===t?1:(w.indexOf(t)>=0||t.indexOf(w)>=0)&&Math.min(w.length,t.length)>=4?0.9:sim(t,w); if(s>best)best=s;} if(best>=0.78)hit+=best;}); return hit/toks.length;}
+  function oddsOf(t){var m=String(t).match(/(?:^|[^\d.,])(\d{1,3}[.,]\d{2})(?![\d])/g)||[]; return m.map(function(x){return parseFloat(x.replace(/[^\d.,]/g,'').replace(',','.'));}).filter(function(v){return v>=1.01&&v<=1000;});}
+  function parseSel(t){var n=norm(t),r={};
+    var ou=n.match(/(over|under|ανω|κατω|υπερ|ovr|und)\D{0,8}(\d{1,3})[ .,]?(\d)?/); if(ou){var line=parseFloat(ou[2]+(ou[3]!=null&&ou[3]!==''?'.'+ou[3]:'')); r.ou=/^(over|ανω|υπερ|ovr)/.test(ou[1])?'O':'U'; r.line=line;}
+    if(/goal ?goal|\bgg\b|btts|και οι δυο|both teams/.test(n)){r.btts=/no goal|\bng\b|οχι|\bno\b/.test(n)?'N':'Y';}
+    if(/κορνερ|corner/.test(n))r.mk='C'; else if(/καρτ|card|booking/.test(n))r.mk='K'; else if(/πλαγι|throw/.test(n))r.mk='T';
+    return r;}
+  function scoreCand(c,s,txt,homeOcc,awayOcc){var sc=0,lb=norm(c.lb);
+    var isOU=/over|under/.test(lb), cl=lb.match(/(\d+[.,]?\d*)/), cline=cl?parseFloat(cl[1].replace(',','.')):null, dir=/^over|\bover\b/.test(lb)?'O':'U';
+    var isC=/κορνερ/.test(lb), isK=/καρτ/.test(lb), isT=/πλαγι/.test(lb);
+    if(s.ou){ if(isOU){ if(dir===s.ou)sc+=3; else sc-=4; if(cline!=null&&s.line!=null&&Math.abs(cline-s.line)<0.01)sc+=5; else sc-=2;
+        var want=s.mk==='C'?isC:s.mk==='K'?isK:s.mk==='T'?isT:(!isC&&!isK&&!isT); if(want)sc+=3; else sc-=5; } else sc-=3; }
+    if(s.btts){ if(c.mk==='BTTS'||/goal goal|goal-goal/.test(lb)){sc+=6; if((s.btts==='N')===/no goal/.test(lb))sc+=1;} else sc-=2; }
+    if(!s.ou&&!s.btts){ // αποτέλεσμα
+      if(/^1 |^2 |^x /.test(lb)||/νικη|ισοπαλια|διπλη/.test(lb)){ var side=null; if(/(^|\s)1(\s|$)/.test(txt)||homeOcc)side='1'; if(awayOcc&&!homeOcc)side='2'; if(/(^|\s)2(\s|$)/.test(txt)&&!side)side='2'; if(/(^|\s)x(\s|$)/.test(txt)&&!side)side='X';
+        if(side&&lb.charAt(0).toLowerCase()===side.toLowerCase())sc+=4; else if(side)sc-=2; else sc+=0.5; } else sc-=1; }
+    if(c.o&&txt){var os=oddsOf(txt); if(os.length&&Math.abs(os[0]-c.o)/c.o<0.08)sc+=1;}
+    return sc;}
+  window.__shotParse=function(lines,rows){
+    var byMatch={}; rows.forEach(function(r){(byMatch[r.id]=byMatch[r.id]||{h:r.h,a:r.a,ko:r.ko,rows:[]}).rows.push(r);});
+    var L=lines.map(function(t){return norm(t);}), found=[], used={};
+    Object.keys(byMatch).forEach(function(id){var m=byMatch[id],best=null;
+      for(var i=0;i<L.length;i++){ if(!L[i])continue; var h=teamScore(m.h,L[i]),a=teamScore(m.a,L[i]); var sc=Math.min(h,a)>=0.5?h+a:0, at=i;
+        if(sc<1.2&&L[i+1]){var win=L[i]+' '+L[i+1]; h=teamScore(m.h,win); a=teamScore(m.a,win); sc=Math.min(h,a)>=0.5?h+a-0.2:0; at=i+1;}   // ονόματα σπασμένα σε 2 γραμμές
+        if(h>=0.99&&a>=0.5)sc+=0.3; if(a>=0.99&&h>=0.5)sc+=0.3; if(sc>=1.2&&(!best||sc>best.sc))best={sc:sc,i:at};}
+      if(best)found.push({id:id,m:m,i:best.i,sc:best.sc});});
+    found.sort(function(x,y){return x.i-y.i;});
+    // αφαίρεση διπλοτύπων της ίδιας γραμμής: κρατάμε το καλύτερο
+    var res=[],lastI=-9; found.forEach(function(f,k){var next=found[k+1]; var end=Math.min(f.i+4,next&&next.i>f.i?next.i:f.i+4,L.length);
+      var win=lines.slice(f.i,end).join('\n'); var tail=lines.slice(f.i,end).map(norm).join(' ');
+      // η γραμμή του αγώνα περιέχει τα ονόματα· για το «1/2» κοιτάμε και τις επόμενες γραμμές χωρίς τα ονόματα
+      var after=lines.slice(f.i+1,end).map(norm).join(' ');
+      var homeOcc=teamScore(f.m.h,after)>=0.6, awayOcc=teamScore(f.m.a,after)>=0.6;
+      var s=parseSel(win); var os=oddsOf(win);
+      var scored=f.m.rows.map(function(c){return {c:c,s:scoreCand(c,s,after||tail,homeOcc,awayOcc)};}).sort(function(x,y){return y.s-x.s;});
+      res.push({id:f.id,m:f.m,text:win.replace(/\n/g,' · '),odds:os.length?os[0]:null,pick:scored[0]&&scored[0].s>=2?scored[0].c:null,opts:scored.slice(0,12).map(function(x){return x.c;}),conf:scored[0]?scored[0].s:0});});
+    return res;};
+  var tess=null;
+  function loadTess(cb){ if(window.Tesseract)return cb(); if(tess){tess.push(cb);return;} tess=[cb]; var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload=function(){tess.forEach(function(f){f();});}; s.onerror=function(){st.textContent='Δεν φορτώθηκε το εργαλείο ανάγνωσης εικόνας (έλεγξε το internet).';}; document.head.appendChild(s);}
+  function prep(file,cb){var url=URL.createObjectURL(file),img=new Image(); img.onload=function(){var W=Math.min(1800,Math.max(img.width,1100)),sc=W/img.width,c=document.createElement('canvas'); c.width=W; c.height=Math.round(img.height*sc); var g=c.getContext('2d'); g.drawImage(img,0,0,c.width,c.height);
+      var d=g.getImageData(0,0,c.width,c.height),px=d.data,hist=new Array(256).fill(0),n=0,i;
+      for(i=0;i<px.length;i+=16){hist[Math.round(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11)]++;n++;}
+      var acc=0,bg=128; for(i=0;i<256;i++){acc+=hist[i]; if(acc>=n/2){bg=i;break;}}      // φόντο = διάμεσος φωτεινότητας (η οθόνη είναι κυρίως φόντο)
+      for(i=0;i<px.length;i+=4){var v=px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11; v=255-Math.min(255,Math.abs(v-bg)*3.2); px[i]=px[i+1]=px[i+2]=v;} g.putImageData(d,0,0); URL.revokeObjectURL(url); cb(c);}; img.onerror=function(){st.textContent='Δεν άνοιξε η εικόνα.';}; img.src=url;}
+  function show(res,ocrText){
+    window.__shotRes=res;
+    if(!res.length){out.innerHTML='<p>Δεν αναγνώρισα αγώνες. Δοκίμασε πιο καθαρό screenshot (μόνο το δελτίο, χωρίς τίποτα από πάνω) ή πρόσθεσε χειροκίνητα από κάτω.</p>';return;}
+    out.innerHTML='<p class="muted">Αναγνώρισα '+res.length+' αγώνες. Έλεγξε την επιλογή κάθε γραμμής (μπορεί να χρειαστεί διόρθωση) και πάτα «Προσθήκη».</p>'+res.map(function(r,i){
+      var opt=r.opts.map(function(c,j){return '<option value="'+j+'"'+(r.pick===c?' selected':'')+'>'+esc(c.lb)+(c.o?' @'+c.o.toFixed(2):'')+' — '+Math.round(c.p*100)+'%</option>';}).join('');
+      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+'</div>'+
+        '<select data-sel="'+i+'" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink)">'+(r.pick?'':'<option value="-1" selected>— διάλεξε επιλογή —</option>')+opt+'</select></div></div>';}).join('')+
+      '<p><button type="button" id="shot-add" style="padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--ink);color:var(--plane)">Προσθήκη στο δελτίο μου</button></p>';
+    document.getElementById('shot-add').onclick=function(){var sels=out.querySelectorAll('select[data-sel]'),added=0; Array.prototype.forEach.call(sels,function(s){var i=+s.getAttribute('data-sel'),j=+s.value; if(j<0)return; var c=window.__shotRes[i].opts[j]; if(c&&window.__chkAdd(c))added++;}); st.textContent='Προστέθηκαν '+added+' σκέλη στο «Το δελτίο μου» πάνω.'; window.scrollTo({top:root.offsetTop,behavior:'smooth'});};
+  }
+  inp.addEventListener('change',function(){var f=inp.files&&inp.files[0]; if(!f)return; out.innerHTML=''; st.textContent='Φορτώνω το εργαλείο ανάγνωσης…';
+    var rows=window.__chkRows&&window.__chkRows(); if(!rows||!rows.length){st.textContent='Δεν έχουν φορτωθεί ακόμα οι σημερινές επιλογές. Περίμενε λίγο και ξαναδοκίμασε.';return;}
+    loadTess(function(){prep(f,function(canvas){st.textContent='Διαβάζω το screenshot… (10–40 δευτερόλεπτα, την πρώτη φορά κατεβαίνουν τα δεδομένα γλώσσας)';
+      Tesseract.recognize(canvas,'ell+eng',{logger:function(m){if(m.status==='recognizing text')st.textContent='Διαβάζω το screenshot… '+Math.round((m.progress||0)*100)+'%';}}).then(function(r){
+        var lines=(r.data.lines||[]).map(function(l){return l.text.trim();}).filter(Boolean);
+        if(!lines.length)lines=String(r.data.text||'').split('\n').filter(Boolean);
+        window.__shotLines=lines; st.textContent='Έτοιμο.'; show(window.__shotParse(lines,rows),r.data.text);
+      }).catch(function(e){st.textContent='Αποτυχία ανάγνωσης: '+e;});});});
+  });
+})();
+
 """
 
 CHECK_CSS = """<style>
@@ -826,12 +908,13 @@ def _check_html() -> str:
     """🔍 Έλεγχος δελτίου: ο χρήστης διαλέγει από ΟΛΕΣ τις σημερινές επιλογές του bot (candidates.json) και βλέπει την πιθανότητα κάθε σκέλους και του δελτίου."""
     return (CHECK_CSS + "<div class='card' id='chk'><h3>🔍 Έλεγχος δελτίου</h3><p class='muted'>Φτιάξε το δικό σου δελτίο από τους σημερινούς αγώνες και δες "
             "τι πιθανότητα δίνει το bot σε κάθε σκέλος και συνολικά.</p>"
+            "<h4 style='margin:14px 0 6px'>📷 Βαθμολόγησε screenshot</h4><p class='muted'>Ανέβασε screenshot του δελτίου σου από το πρακτορείο. Διαβάζεται ΜΕΣΑ στη συσκευή σου (δεν στέλνεται πουθενά) και ταιριάζει τους αγώνες με όσα ξέρει το bot σήμερα. "
+            "Δεν είναι τέλειο: έλεγξε τις επιλογές πριν τις προσθέσεις.</p><input id='shot-in' type='file' accept='image/*'><p class='muted' id='shot-st'></p><div id='shot-out'></div>"
             "<h4 style='margin:14px 0 6px'>Το δελτίο μου</h4><div id='chk-mine'></div><div id='chk-sum'></div>"
             "<p><button type='button' data-clear='1' style='border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 12px'>Καθαρισμός</button></p>"
             "<h4 style='margin:14px 0 6px'>Αναζήτηση αγώνα</h4><input id='chk-q' type='search' placeholder='Γράψε ομάδα, λίγκα ή επιλογή (π.χ. Over, Arsenal)…' autocomplete='off'>"
             "<p class='muted' id='chk-gen' style='margin:6px 0'></p><div id='chk-res'></div>"
-            "<p class='muted'>Έχεις screenshot από το πρακτορείο; Στείλ' το στη συνομιλία με το Claude: διαβάζει τα σκέλη και τα ταιριάζει με αυτή τη λίστα.</p></div>"
-            "<script>" + CHECK_JS + "</script>")
+            "</div><script>" + CHECK_JS + "</script><script>" + SHOT_JS + "</script>")
 
 
 CAL_JS = """

@@ -866,6 +866,74 @@ SHOT_JS = r"""
       var scored=f.m.rows.map(function(c){return {c:c,s:scoreCand(c,s,after||tail,homeOcc,awayOcc)};}).sort(function(x,y){return y.s-x.s;});
       res.push({id:f.id,m:f.m,text:win.replace(/\n/g,' · '),odds:os.length?os[0]:null,pick:scored[0]&&scored[0].s>=2?scored[0].c:null,opts:scored.slice(0,12).map(function(x){return x.c;}),conf:scored[0]?scored[0].s:0});});
     return res;};
+  // ===== Μορφή Stoiximan: επιλογή (έντονα) + απόδοση στην κορυφή του μπλοκ, γραμμή αγοράς, μετά οι δύο ομάδες (ΕΛΛΗΝΙΚΑ) και ημερομηνία =====
+  var GR={'α':'a','β':'v','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'t','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'ks','ο':'o','π':'p','ρ':'r','σ':'s','ς':'s','τ':'t','υ':'i','φ':'f','χ':'k','ψ':'ps','ω':'o'};
+  function skel(s){ s=String(s||'').replace(/µ/g,'μ').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+    s=s.replace(/μπ/g,'b').replace(/ντ/g,'d').replace(/γκ/g,'g').replace(/γγ/g,'ng').replace(/τσ/g,'ts').replace(/τζ/g,'j').replace(/ου/g,'u').replace(/αυ/g,'af').replace(/ευ/g,'ef');
+    s=s.replace(/[α-ω]/g,function(c){return GR[c]||'';});
+    s=s.replace(/sch/g,'sk').replace(/ph/g,'f').replace(/th/g,'t').replace(/ch/g,'k').replace(/ck/g,'k').replace(/qu/g,'k').replace(/x/g,'ks').replace(/w/g,'v').replace(/c(?=[eiy])/g,'s').replace(/c/g,'k').replace(/y/g,'i');
+    s=s.replace(/[^a-z ]+/g,' ').replace(/h/g,'');
+    return s.split(' ').filter(Boolean).map(function(w){var k=w.replace(/[aeiou]/g,'').replace(/[bpvf]/g,'p').replace(/[dt]/g,'t').replace(/[gk]/g,'k').replace(/[sz]/g,'s').replace(/(.)\1+/g,'$1'); return k;}).filter(function(w){return w.length>0;});}
+  var LSTOP={sk:1,fk:1,if:1,fc:1,cf:1,ac:1,sc:1,afc:1,bk:1,sv:1,vfl:1,vfb:1,tsg:1,rc:1,cd:1,ud:1,us:1,ss:1,la:1,de:1,el:1};
+  function nameSim(gr,lat){ var g=skel(gr); var l=skel(lat); if(!g.length||!l.length)return 0; var tot=0,wt=0;
+    g.forEach(function(w){var best=0; l.forEach(function(x){var s=sim(w,x); if(w.length>=3&&x.length>=3&&(w.indexOf(x)>=0||x.indexOf(w)>=0))s=Math.max(s,0.85); if(s>best)best=s;}); var len=Math.max(1,w.length); tot+=best*len; wt+=len;}); return wt?tot/wt:0;}
+  function athens(ko){var p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Athens',hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ko)),o={}; p.forEach(function(x){o[x.type]=x.value;}); return {d:+o.day,mo:+o.month,y:+o.year,h:(+o.hour)%24,mi:+o.minute};}
+  var MK=[['1x2',/τελικο αποτελεσμα/],['ou',/γκολ over|γκολ ανω|σκορ over|goals over/],['corn',/κορνερ/],['card',/καρτ/],['ml',/νικητης|ποιος θα κερδισει/],['dc',/διπλη ευκαιρια/],['btts',/και οι δυο|goal goal|btts/],['ou?',/over ?\/? ?under|ανω ?\/? ?κατω/]];
+  function mkOf(line){var n=norm(line); for(var i=0;i<MK.length;i++){if(MK[i][1].test(n))return MK[i][0];} return null;}
+  var DATE=/(?:(\d{1,2})\s*)?[\/.]\s*(\d{1,2})\s*[\/.]\s*(\d{4})\D{0,3}(\d{1,2})\s*[:.]\s*(\d{2})/;
+  function cleanTitle(t){var x=String(t||'').replace(/(\d{1,3}[.,]\d{2})\s*$/,'').replace(/[✓✔☑⚽●○•®©@&\]\[()|]+/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+    var keep=function(w){return w.length>1||/^[0-9xXχΧ]$/.test(w);}; while(x.length>1&&!keep(x[0]))x.shift(); while(x.length>1&&!keep(x[x.length-1]))x.pop(); return x.join(' ');}
+  window.__stxBlocks=function(lines){
+    var T=[]; for(var i=0;i<lines.length;i++){var ln=lines[i],nx=lines[i+1]||''; var hasOdds=/(\d{1,3}[.,]\d{2})\s*$/.test(ln.trim());
+      if(hasOdds&&/bet ?builder/i.test(ln))T.push({i:i,bb:true}); else if(hasOdds&&mkOf(nx)&&!/bet ?builder/i.test(nx))T.push({i:i,bb:false});}
+    var stop=lines.length; for(i=0;i<lines.length;i++){if(/^(στοιχημα|για επιστροφη|cash ?out)/.test(norm(lines[i]))&&i>(T.length?T[0].i:0)){stop=i;break;}}
+    return T.map(function(t,k){var end=k+1<T.length?T[k+1].i:stop, seg=lines.slice(t.i,end), title=seg[0], odds=oddsOf(title); odds=odds.length?odds[odds.length-1]:null;
+      var rest=seg.slice(1), mk=null, subs=[];
+      if(!t.bb){mk=mkOf(rest[0]); rest=rest.slice(1);}
+      var date=null, teams=[], txt=rest.join(' ');
+      var dm=txt.match(DATE); if(dm)date={d:dm[1]?+dm[1]:null,mo:+dm[2],y:+dm[3],h:+dm[4],mi:+dm[5]};
+      var cleaned=[], cidx=[]; rest.forEach(function(l,ix){ var x=l.replace(DATE,' ').replace(/\b\d{1,3}['’′]?\s*$/,' ').replace(/[⚡ϟ»«>^v]+/g,' ').replace(/\s+/g,' ').trim(); if(/[a-zα-ωά-ώ]{3,}/i.test(x)){cleaned.push(x);cidx.push(ix);}});
+      teams=cleaned.slice(0,2);
+      if(t.bb){ // Bet Builder: μετά τις 2 ομάδες έρχονται ζευγάρια (επιλογή, αγορά)· οι επιλογές μπορεί να είναι μικρές («12»)
+        var tail=rest.slice((cidx[1]!=null?cidx[1]:1)+1).filter(function(l){return !DATE.test(l)&&/[a-zα-ωά-ώ0-9]/i.test(l);}).map(function(l){return l.trim();});
+        for(var j=1;j<tail.length;j++){ var m2=mkOf(tail[j]); if(m2&&!mkOf(tail[j-1])){subs.push({sel:cleanTitle(tail[j-1]),mk:m2});} } }
+      return {title:cleanTitle(title),odds:odds,mk:mk,bb:t.bb,teams:teams,date:date,subs:subs,raw:seg.join(' | ')};});
+  };
+  window.__stxMatch=function(b,rows){
+    var byMatch={}; rows.forEach(function(r){(byMatch[r.id]=byMatch[r.id]||{h:r.h,a:r.a,ko:r.ko,rows:[]}).rows.push(r);});
+    if(b.teams.length<2)return null;
+    function run(useTime,needSim){var best=null;
+      Object.keys(byMatch).forEach(function(id){var m=byMatch[id],a=athens(m.ko);
+        if(b.date){ if(b.date.d!=null&&a.d!==b.date.d)return; if(a.mo!==b.date.mo)return; if(useTime&&Math.abs((a.h*60+a.mi)-(b.date.h*60+b.date.mi))>20)return; }
+        var s1=(nameSim(b.teams[0],m.h)+nameSim(b.teams[1],m.a))/2, s2=(nameSim(b.teams[0],m.a)+nameSim(b.teams[1],m.h))/2, s=Math.max(s1,s2);
+        if(!best||s>best.s)best={s:s,m:m,id:id,swap:s2>s1};});
+      return best&&best.s>=needSim?best:null;}
+    if(b.date)return run(true,0.42)||run(false,0.55);      // η ώρα μπορεί να διαβαστεί λάθος (π.χ. 15:30 αντί 19:30)
+    return run(false,0.7);};
+  function pickFor(b,sel,mk,mm){ var rows=mm.m.rows, side=null, t=norm(sel);
+    function ouPick(kind){var n=String(sel).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/(over|under|ανω|κατω)\D{0,4}(\d{1,3}(?:[.,]\d)?)/); if(!n)return null; var dir=/^(over|ανω)/.test(n[1])?'over':'under', line=parseFloat(n[2].replace(',','.'));
+      if(line===Math.floor(line))line=line+0.5;      // το OCR συχνά χάνει την υποδιαστολή («over1s» = Over 1.5)
+      var cands=rows.filter(function(c){var lb=norm(c.lb); var isC=/κορνερ/.test(lb),isK=/καρτ/.test(lb),isT=/πλαγι/.test(lb); var m=String(c.lb).toLowerCase().match(/(over|under)\s+(\d+(?:[.,]\d)?)/); if(!m||m[1]!==dir||Math.abs(parseFloat(m[2].replace(',','.'))-line)>0.01)return false;
+        if(kind==='corn')return isC; if(kind==='card')return isK; if(kind==='goal')return !isC&&!isK&&!isT; return true;});
+      if(kind==='any'){ // το OCR δεν διάβασε τη λέξη της αγοράς: γκολ αν η γραμμή ≤5.5, αλλιώς κόρνερ
+        var pref=line<=5.5?cands.filter(function(c){return !/κορνερ|καρτ|πλαγι/.test(norm(c.lb));}):cands.filter(function(c){return /κορνερ/.test(norm(c.lb));}); return pref[0]||cands[0]||null; }
+      return cands[0]||null;}
+    if(mk==='ou')return ouPick('goal'); if(mk==='corn')return ouPick('corn'); if(mk==='card')return ouPick('card'); if(mk==='ou?')return ouPick('any');
+    if(mk==='btts'){var yes=!/οχι|\bno\b/.test(t); return rows.filter(function(c){var lb=norm(c.lb); return /goal goal/.test(lb)&&(yes?!/no goal/.test(lb):/no goal/.test(lb));})[0]||null;}
+    if(mk==='dc'){var s=t.replace(/\s+/g,'').replace(/χ/g,'x'); return rows.filter(function(c){var lb=norm(c.lb).replace(/\s+/g,'').replace(/χ/g,'x'); return /διπλη/.test(lb)&&lb.indexOf(s)===0;})[0]||null;}
+    if(mk==='1x2'||mk==='ml'){ var cs=b.teams.map(cleanTitle), i0=nameSim(sel,cs[0]), i1=nameSim(sel,cs[1]); var idx=i0>=i1?0:1; var homeIdx=mm.swap?1:0;
+      if(/ισοπαλια|^x$/.test(t))side='X'; else side=(idx===homeIdx)?'1':'2';
+      if(mk==='1x2'){ return rows.filter(function(c){return /^(1|2|x) /i.test(String(c.lb))&&String(c.lb).charAt(0).toUpperCase()===side;})[0]||null; }
+      var nm=side==='1'?mm.m.h:mm.m.a; var w=norm(nm).split(' ')[0]; return rows.filter(function(c){var lb=norm(c.lb); return /νικη/.test(lb)&&lb.indexOf(w)>=0;})[0]||null; }
+    return null;}
+  window.__stxParse=function(lines,rows){
+    var blocks=window.__stxBlocks(lines), res=[];
+    blocks.forEach(function(b){ var mm=window.__stxMatch(b,rows);
+      var legs=b.bb?b.subs:[{sel:b.title,mk:b.mk}];
+      if(!mm){res.push({unmatched:true,teams:b.teams,title:b.title,odds:b.odds,date:b.date,bb:b.bb,raw:b.raw});return;}
+      legs.forEach(function(l,k){var c=pickFor(b,l.sel,l.mk,mm); res.push({m:mm.m,id:mm.id,conf:mm.s,text:(l.sel||'')+' · '+(l.mk||'?')+' · '+b.teams.join(' – '),odds:b.bb?null:b.odds,bb:b.bb,sel:l.sel,mk:l.mk,pick:c,opts:mm.m.rows.slice().sort(function(x,y){return y.p-x.p;}).slice(0,20)});});
+    });
+    return {res:res,n:blocks.length};};
   var tess=null;
   function loadTess(cb){ if(window.Tesseract)return cb(); if(tess){tess.push(cb);return;} tess=[cb]; var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload=function(){tess.forEach(function(f){f();});}; s.onerror=function(){st.textContent='Δεν φορτώθηκε το εργαλείο ανάγνωσης εικόνας (έλεγξε το internet).';}; document.head.appendChild(s);}
   function prep(file,cb){var url=URL.createObjectURL(file),img=new Image(); img.onload=function(){var W=Math.min(1800,Math.max(img.width,1100)),sc=W/img.width,c=document.createElement('canvas'); c.width=W; c.height=Math.round(img.height*sc); var g=c.getContext('2d'); g.drawImage(img,0,0,c.width,c.height);
@@ -876,9 +944,10 @@ SHOT_JS = r"""
   function show(res,ocrText){
     window.__shotRes=res;
     if(!res.length){out.innerHTML='<p>Δεν αναγνώρισα αγώνες. Δοκίμασε πιο καθαρό screenshot (μόνο το δελτίο, χωρίς τίποτα από πάνω) ή πρόσθεσε χειροκίνητα από κάτω.</p>';return;}
-    out.innerHTML='<p class="muted">Αναγνώρισα '+res.length+' αγώνες. Έλεγξε την επιλογή κάθε γραμμής (μπορεί να χρειαστεί διόρθωση) και πάτα «Προσθήκη».</p>'+res.map(function(r,i){
+    out.innerHTML='<p class="muted">Αναγνώρισα '+res.length+' γραμμές. Έλεγξε την επιλογή κάθε γραμμής (μπορεί να χρειαστεί διόρθωση) και πάτα «Προσθήκη».</p>'+res.map(function(r,i){
+      if(r.unmatched)return '<div class="chkrow"><div><b>❓ '+esc(r.teams.join(' – ')||r.title)+'</b><div class="muted">'+esc(r.title)+(r.odds?' @'+r.odds.toFixed(2):'')+' — δεν βρήκα αυτόν τον αγώνα στη λίστα του bot (έχει ήδη ξεκινήσει, είναι άλλη διοργάνωση ή δεν τον καλύπτω).</div></div></div>';
       var opt=r.opts.map(function(c,j){return '<option value="'+j+'"'+(r.pick===c?' selected':'')+'>'+esc(c.lb)+(c.o?' @'+c.o.toFixed(2):'')+' — '+Math.round(c.p*100)+'%</option>';}).join('');
-      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+'</div>'+
+      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+(r.bb?' · Bet Builder':'')+'</div>'+(r.pick&&r.odds?'<div>'+(r.odds>=1/r.pick.p?'✅':'⚠️')+' η τιμή σου '+r.odds.toFixed(2)+' · δίκαιη τιμή '+(1/r.pick.p).toFixed(2)+'</div>':'')+
         '<select data-sel="'+i+'" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink)">'+(r.pick?'':'<option value="-1" selected>— διάλεξε επιλογή —</option>')+opt+'</select></div></div>';}).join('')+
       '<p><button type="button" id="shot-add" style="padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--ink);color:var(--plane)">Προσθήκη στο δελτίο μου</button></p>';
     document.getElementById('shot-add').onclick=function(){var sels=out.querySelectorAll('select[data-sel]'),added=0; Array.prototype.forEach.call(sels,function(s){var i=+s.getAttribute('data-sel'),j=+s.value; if(j<0)return; var c=window.__shotRes[i].opts[j]; if(c&&window.__chkAdd(c))added++;}); st.textContent='Προστέθηκαν '+added+' σκέλη στο «Το δελτίο μου» πάνω.'; window.scrollTo({top:root.offsetTop,behavior:'smooth'});};
@@ -889,7 +958,9 @@ SHOT_JS = r"""
       Tesseract.recognize(canvas,'ell+eng',{logger:function(m){if(m.status==='recognizing text')st.textContent='Διαβάζω το screenshot… '+Math.round((m.progress||0)*100)+'%';}}).then(function(r){
         var lines=(r.data.lines||[]).map(function(l){return l.text.trim();}).filter(Boolean);
         if(!lines.length)lines=String(r.data.text||'').split('\n').filter(Boolean);
-        window.__shotLines=lines; st.textContent='Έτοιμο.'; show(window.__shotParse(lines,rows),r.data.text);
+        window.__shotLines=lines; st.textContent='Έτοιμο.';
+        var sx=window.__stxParse(lines,rows);
+        if(sx.n>=2){show(sx.res,r.data.text);} else {show(window.__shotParse(lines,rows),r.data.text);}
       }).catch(function(e){st.textContent='Αποτυχία ανάγνωσης: '+e;});});});
   });
 })();

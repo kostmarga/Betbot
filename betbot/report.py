@@ -32,7 +32,7 @@ TABS = [
     ("today", "🎯 Σήμερα"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
     ("x100", "🎰 100+"), ("overs", "Over"), ("btts", "BTTS"), ("nba_pts", "🏀 Πόντοι NBA"), ("corners", "🚩 Κόρνερ"), ("cards", "🟨 Κάρτες"),
     ("throw_ins", "↔️ Πλάγια"), ("players", "👤 Παίκτες"), ("combo", "🔀 Συνδυαστικό"),
-    ("live", "Live αξία"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
+    ("check", "🔍 Έλεγχος δελτίου"), ("live", "Live αξία"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
 ]
 SLIP_TABS = ("recommended", "safe", "x10", "x30", "x100", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
 GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG path, καρτέλες)
@@ -40,7 +40,7 @@ GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG 
     ("slips", "Δελτία", "M7 4h10a2 2 0 012 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 012-2zM9 9h6M9 13h6", SLIP_TABS),
     ("analysis", "Ανάλυση", "M4 20V10M10 20V4M16 20v-8M22 20H2", ("analysis",)),
     ("calendar", "Ημερολόγιο", "M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM4 10h16M8 3v4M16 3v4", ("calendar",)),
-    ("more", "Άλλα", "M5 12h.01M12 12h.01M19 12h.01", ("live", "moves", "sources")),
+    ("more", "Άλλα", "M5 12h.01M12 12h.01M19 12h.01", ("check", "live", "moves", "sources")),
 ]
 LIST_NAMES = dict(TABS) | {"single": "⭐ Μονό της ημέρας", "safe1": "Safe (μονά)",
                            "fair_corners": "🚩 Κόρνερ (δίκαιη)", "fair_cards": "🟨 Κάρτες (δίκαιη)",
@@ -764,6 +764,76 @@ def _clv_card(clv) -> str:
                if clv.get("fair_mean") is not None else "") + "</div></div>")
 
 
+CHECK_JS = r"""
+(function(){
+  var root=document.getElementById('chk'); if(!root) return;
+  var rows=[], mine=[], q='';
+  var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  var KEY='betbot_check1';
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(mine.map(function(r){return rid(r);})));}catch(e){}}
+  function rid(r){return r.id+'|'+r.lb;}
+  function hh(ko){var d=new Date(ko);return d.toLocaleString('el-GR',{weekday:'short',hour:'2-digit',minute:'2-digit'});}
+  function pc(p){return Math.round(p*100)+'%';}
+  function face(p){return p>=0.75?'🟢':p>=0.62?'🟡':'🔴';}
+  function render(){
+    var box=document.getElementById('chk-mine'), res=document.getElementById('chk-res'), sum=document.getElementById('chk-sum');
+    if(!mine.length){box.innerHTML='<p class="muted">Δεν έχεις βάλει ακόμα επιλογές. Ψάξε αγώνα πάνω και πάτα +.</p>';sum.innerHTML='';}
+    else{
+      var p=1,o=1,allo=true,warn=[];
+      box.innerHTML=mine.map(function(r,i){
+        p*=r.p; if(r.o)o*=r.o; else allo=false; if(r.w)warn.push(r.h+' – '+r.a); if(r.wn)warn.push(r.wn);
+        return '<div class="chkrow"><div><b>'+esc(r.h)+' – '+esc(r.a)+'</b><div class="muted">'+hh(r.ko)+' · '+esc(r.lg||'')+'</div><div>'+esc(r.lb)+(r.o?' @'+r.o.toFixed(2):'')+
+               (r.w?' <span class="muted">⛔ αδύναμη αγορά για τα βασικά δελτία</span>':'')+(r.wn?' <span class="muted">⚠️ '+esc(r.wn)+'</span>':'')+'</div></div>'+
+               '<div class="chkp">'+face(r.p)+' <b>'+pc(r.p)+'</b>'+(r.pq?'<div class="muted">αγορά '+pc(r.pq)+'</div>':'')+'</div><button type="button" data-rm="'+i+'" aria-label="Αφαίρεση">✕</button></div>';
+      }).join('');
+      var odds=allo?o:null, ev=odds?(p*odds-1):null;
+      sum.innerHTML='<div class="tiles"><div class="tile"><div class="k">Πιθανότητα να περάσουν ΟΛΑ</div><div class="v">'+(p>=0.1?pc(p):(p*100).toFixed(1)+'%')+'</div><div class="muted">1 στις '+Math.max(1,Math.round(1/p))+'</div></div>'+
+        (odds?'<div class="tile"><div class="k">Συνολική απόδοση</div><div class="v">'+odds.toFixed(2)+'</div></div><div class="tile"><div class="k">Αναμενόμενο κέρδος ανά 1€</div><div class="v '+(ev>0?'pos':'neg')+'">'+(ev>=0?'+':'')+(ev*100).toFixed(0)+'%</div></div>':'<div class="tile"><div class="k">Απόδοση</div><div class="v">—</div><div class="muted">λείπει τιμή σε κάποιο σκέλος</div></div>')+
+        '</div><p class="muted">Γινόμενο των πιθανοτήτων του bot (χωρίς διόρθωση συσχέτισης). 🟢 ≥75% · 🟡 62–75% · 🔴 κάτω από 62%. Το αναμενόμενο κέρδος βγαίνει αρνητικό όταν η τιμή του πρακτορείου είναι κάτω από τη δίκαιη.</p>'+
+        (warn.length?'<p>⚠️ Προσοχή σε: '+warn.slice(0,4).map(esc).join(' · ')+'</p>':'');
+    }
+    var f=q.trim().toLowerCase(), list=rows;
+    if(f){list=rows.filter(function(r){return (r.h+' '+r.a+' '+(r.lg||'')+' '+(r.lb||'')).toLowerCase().indexOf(f)>=0;});}
+    var shown=list.slice(0,60);
+    res.innerHTML=shown.map(function(r,i){return '<div class="chkrow"><div><b>'+esc(r.h)+' – '+esc(r.a)+'</b><div class="muted">'+hh(r.ko)+' · '+esc(r.lg||'')+'</div><div>'+esc(r.lb)+(r.o?' @'+r.o.toFixed(2):(r.fo?' · παίξ\' το αν ≥ '+r.fo.toFixed(2):''))+'</div></div>'+
+      '<div class="chkp">'+face(r.p)+' <b>'+pc(r.p)+'</b></div><button type="button" data-add="'+rows.indexOf(r)+'" aria-label="Προσθήκη">＋</button></div>';}).join('')||'<p class="muted">Δεν βρέθηκε αγώνας.</p>';
+    if(list.length>shown.length)res.innerHTML+='<p class="muted">Δείχνω τους πρώτους '+shown.length+' από '+list.length+'· γράψε περισσότερα γράμματα.</p>';
+  }
+  root.addEventListener('click',function(e){
+    var a=e.target.closest('[data-add]'), r=e.target.closest('[data-rm]'), c=e.target.closest('[data-clear]');
+    if(a){var x=rows[+a.getAttribute('data-add')]; if(x&&!mine.some(function(m){return rid(m)===rid(x);})){mine.push(x);save();render();}}
+    if(r){mine.splice(+r.getAttribute('data-rm'),1);save();render();}
+    if(c){mine=[];save();render();}
+  });
+  document.getElementById('chk-q').addEventListener('input',function(e){q=e.target.value;render();});
+  fetch('candidates.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    rows=j.rows||[]; document.getElementById('chk-gen').textContent=rows.length+' επιλογές · ενημερώθηκε '+new Date(j.generated).toLocaleString('el-GR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+    try{var ids=JSON.parse(localStorage.getItem(KEY)||'[]'); mine=ids.map(function(id){return rows.filter(function(r){return rid(r)===id;})[0];}).filter(Boolean);}catch(e){}
+    render();
+  }).catch(function(){document.getElementById('chk-gen').textContent='Δεν φορτώθηκαν τα δεδομένα (άνοιξε τη σελίδα από το site, όχι από αρχείο).';});
+})();
+"""
+
+CHECK_CSS = """<style>
+.chkrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border)}
+.chkrow:first-child{border-top:0}.chkp{text-align:right;min-width:62px;white-space:nowrap}
+.chkrow button{border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:10px;min-width:40px;min-height:40px;font-size:18px;cursor:pointer}
+#chk-q{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:16px;box-sizing:border-box}
+</style>"""
+
+
+def _check_html() -> str:
+    """🔍 Έλεγχος δελτίου: ο χρήστης διαλέγει από ΟΛΕΣ τις σημερινές επιλογές του bot (candidates.json) και βλέπει την πιθανότητα κάθε σκέλους και του δελτίου."""
+    return (CHECK_CSS + "<div class='card' id='chk'><h3>🔍 Έλεγχος δελτίου</h3><p class='muted'>Φτιάξε το δικό σου δελτίο από τους σημερινούς αγώνες και δες "
+            "τι πιθανότητα δίνει το bot σε κάθε σκέλος και συνολικά.</p>"
+            "<h4 style='margin:14px 0 6px'>Το δελτίο μου</h4><div id='chk-mine'></div><div id='chk-sum'></div>"
+            "<p><button type='button' data-clear='1' style='border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 12px'>Καθαρισμός</button></p>"
+            "<h4 style='margin:14px 0 6px'>Αναζήτηση αγώνα</h4><input id='chk-q' type='search' placeholder='Γράψε ομάδα, λίγκα ή επιλογή (π.χ. Over, Arsenal)…' autocomplete='off'>"
+            "<p class='muted' id='chk-gen' style='margin:6px 0'></p><div id='chk-res'></div>"
+            "<p class='muted'>Έχεις screenshot από το πρακτορείο; Στείλ' το στη συνομιλία με το Claude: διαβάζει τα σκέλη και τα ταιριάζει με αυτή τη λίστα.</p></div>"
+            "<script>" + CHECK_JS + "</script>")
+
+
 CAL_JS = """
 (function(){
   var el=document.getElementById('caldata'); if(!el) return;
@@ -1345,6 +1415,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
         return sec
 
     sec = tab_sections(lists)
+    sec["check"] = _check_html()
     sec_t = {t: tab_sections(tier_lists[t], suf) for t, suf in (('strong', '~s'), ('bold', '~b')) if tier_lists and t in tier_lists}
 
     # 📉 Κινήσεις

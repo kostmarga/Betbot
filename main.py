@@ -273,9 +273,14 @@ def save_shadows(db, cfg, now, cands):
 
 
 def export_candidates(cfg, now, cands) -> int:
-    """Γράφει docs/candidates.json: ΟΛΕΣ οι σημερινές επιλογές με την πιθανότητα που τους δίνει το bot (για την καρτέλα «🔍 Έλεγχος δελτίου»,
-    όπου ο χρήστης ελέγχει δικά του δελτία). Μόνο δημόσια δεδομένα αγώνων — τίποτα προσωπικό."""
+    """Γράφει docs/candidates.json: ΟΛΕΣ οι επιλογές της ημέρας στοιχημάτων με την πιθανότητα του bot (για την καρτέλα «🔍 Έλεγχος δελτίου»,
+    όπου ο χρήστης ελέγχει δικά του δελτία). Μόνο δημόσια δεδομένα αγώνων — τίποτα προσωπικό.
+    ΣΩΡΕΥΤΙΚΟ μέσα στην ημέρα (29/11/2026): τα cands περιέχουν μόνο αγώνες που δεν έχουν ξεκινήσει· οι αγώνες που ξεκίνησαν κρατιούνται από
+    προηγούμενες εκτελέσεις της ίδιας ημέρας (`st`=1, οι πιθανότητες πριν τον αγώνα), ώστε ένα screenshot να ταιριάζει και με αγώνες σε εξέλιξη."""
     import json as _j
+    from zoneinfo import ZoneInfo
+    from betbot.util import sport_day
+    day = sport_day(now, ZoneInfo(cfg["timezone"])).isoformat()
     rows = []
     for kind in ("with_odds", "fair"):
         for c in cands.get(kind, []):
@@ -298,10 +303,26 @@ def export_candidates(cfg, now, cands) -> int:
             if wn:
                 r["wn"] = str(wn[0])[:120]
             rows.append(r)
+    path = os.path.join(cfg["reports_dir"], "candidates.json")
+    kept = 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = _j.load(f)
+        if old.get("day") == day:
+            have = {r["id"] for r in rows}
+            for r in old.get("rows", []):
+                if r["id"] not in have:
+                    r["st"] = 1                 # ο αγώνας δεν είναι πια στη λίστα των «μελλοντικών» → ξεκίνησε/τελείωσε
+                    rows.append(r)
+                    kept += 1
+    except Exception:
+        pass
     rows.sort(key=lambda r: (r["ko"], r["h"], -r["p"]))
     os.makedirs(cfg["reports_dir"], exist_ok=True)
-    with open(os.path.join(cfg["reports_dir"], "candidates.json"), "w", encoding="utf-8") as f:
-        f.write(_j.dumps({"generated": iso(now), "n": len(rows), "rows": rows}, ensure_ascii=False, separators=(",", ":")))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(_j.dumps({"generated": iso(now), "day": day, "n": len(rows), "rows": rows}, ensure_ascii=False, separators=(",", ":")))
+    if kept:
+        log.info("candidates.json: κρατήθηκαν %d επιλογές αγώνων που ξεκίνησαν", kept)
     return len(rows)
 
 

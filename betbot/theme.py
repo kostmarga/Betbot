@@ -85,6 +85,7 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .tiersel button .rule{font-size:11px;font-weight:600;line-height:1.25;padding:2px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--ink)}
 .tiersel button em{font-style:normal;font-size:11px;color:var(--muted);line-height:1.3;margin-top:3px}
 .tiersel button em .tc{color:var(--ink);font-size:13px}.tiersel button em .rw{color:var(--pos,#16a34a)}.tiersel button em .rl{color:var(--neg,#dc2626)}
+.tiersel button em .muted,.tiersel button em .tc0{font-size:11px}
 .tiersel button:active{transform:scale(.97)}
 .tiersel button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.12);outline:2px solid var(--ink);outline-offset:-2px}
 .tiersel button[aria-pressed=true] strong{font-weight:800}

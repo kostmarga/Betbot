@@ -158,6 +158,16 @@ def saturated_matches(db, cfg, now, cat=None, fallback=False) -> set:
     return out
 
 
+def early_batch(cfg, now) -> bool:
+    """Πρωινή φάση (06:00 ως `slip.main_from_hour`, προεπιλογή 09:00 ώρα Ελλάδας): βγαίνουν ΜΟΝΟ τα πρωινά δελτία (☀️)· τα υπόλοιπα της ημέρας
+    βγαίνουν από την πρώτη εκτέλεση μετά τις 09:00, με πιο φρέσκες αποδόσεις/πληροφορίες (αίτημα χρήστη 30/11/2026)."""
+    if cfg.get("_demo"):
+        return False
+    from zoneinfo import ZoneInfo
+    h = now.astimezone(ZoneInfo(cfg["timezone"])).hour
+    return 6 <= h < int((cfg.get("slip") or {}).get("main_from_hour", 9))
+
+
 def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
     """Καταγράφει κάθε λίστα «στα χαρτιά» (1 μονάδα) για το ιστορικό ανά λίστα.
     Με `cands`: όριο ΔΕΛΤΙΩΝ ΑΝΑ ΑΓΩΝΑ — αν ένα νέο δελτίο περιέχει αγώνα που ήδη υπάρχει στο μέγιστο πλήθος δελτίων της ημέρας, ξαναχτίζεται χωρίς
@@ -210,7 +220,10 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
                      keep_first=True, fresh_after=fresh_after)
 
     # ΣΕΙΡΑ ΠΡΟΤΕΡΑΙΟΤΗΤΑΣ: πρώτα το Safe (σκέλη ≥75%, τα πιο σίγουρα), μετά το Προτεινόμενο, Over κ.λπ.· τα λαχεία παίρνουν ό,τι αγώνες απομένουν
+    early = early_batch(cfg, now)
     for lid in ("morning", "safe", "recommended", "overs", "btts", "nba_pts", "x10", "x30", "x100", "combo"):
+        if early and lid != "morning":
+            continue                          # πριν τις 09:00 βγαίνουν μόνο τα πρωινά δελτία
         lc_ = cfg["lists"].get(lid) or {}
         if not lc_.get("enabled", True):
             # ΚΛΕΙΣΤΗ λίστα (Συνδυαστικό από 17/11, Over/BTTS/λαχεία από 27/11/2026: χαμηλή πιθανότητα, αίτημα χρήστη): φτιάχνεται και κρίνεται στο
@@ -228,6 +241,8 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
             put(lid, sl)
     # Κατηγορίες χωρίς απόδοση πρακτορείου: η «απόδοση» του δελτίου είναι η ελάχιστη (δίκαιη) απόδοση «παίξ' το αν ≥»
     for fam in ("corners", "cards", "throw_ins", "players"):
+        if early:
+            break
         sl = (lists.get(fam) or {}).get("slip")
         if not sl:
             continue
@@ -379,7 +394,7 @@ def save_extras(db, cfg, now, cands, tier=None, suffix=""):
     from zoneinfo import ZoneInfo
     from betbot.util import sport_day
     mx = int((cfg.get("slip") or {}).get("extra_per_day", 1))
-    if mx <= 0:
+    if mx <= 0 or early_batch(cfg, now):
         return 0
     tz_ = ZoneInfo(cfg["timezone"])
     day = sport_day(now, tz_).strftime("%Y-%m-%d")
@@ -670,6 +685,10 @@ def main(argv=None):
     except Exception as e:     # δεν πρέπει να ρίχνει τη σελίδα
         log.warning("Υγεία αποτελεσμάτων: %s", e)
         hlt = None
+    if early_batch(cfg, now):          # πριν τις 09:00 δεν δείχνουμε «προεπισκοπήσεις» δελτίων που δεν έχουν εκδοθεί
+        _hide = lambda d: {k: ({**v, "slip": None} if (k != "morning" and isinstance(v, dict) and "slip" in v) else v) for k, v in d.items()}
+        lists = _hide(lists)
+        tier_lists = {t: _hide(tl) for t, tl in (tier_lists or {}).items()}
     page = report.render_html(cfg, now, lists, cands, moves, hist, notes, clv, plan, goals, st, cidx, paper, tier_lists, inplay_pri, hlt)
     path = report.write_page(cfg["reports_dir"], now, page)
     log.info("Αναφορά: %s", path)

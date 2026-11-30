@@ -1052,7 +1052,11 @@ CAL_JS = """
     h+='<div class="calflt">'+FL.map(function(x){return '<button type="button" data-f="'+x[0]+'" aria-pressed="'+(flt===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
     var shown=a.filter(function(s){return flt==='all'||s.s===flt;});
     if(!shown.length&&a.length)h+='<p class="muted">Κανένα δελτίο αυτής της μέρας με αυτό το φίλτρο.</p>';
+    var isM=function(x){return /^morning\|/.test(x.k||'');};
+    shown=shown.slice().sort(function(a,b){return (isM(b)?1:0)-(isM(a)?1:0);});
+    var grp=null;
     shown.forEach(function(s){
+      var g=isM(s)?'m':'r'; if(g!==grp){grp=g; if(shown.some(isM)&&shown.some(function(x){return !isM(x);}))h+='<h4 style="margin:14px 2px 4px">'+(g==='m'?'☀️ Πρωινά δελτία':'Υπόλοιπης ημέρας')+'</h4>';}
       var v={won:'<span class="ok">✅ ΠΕΡΑΣΕ</span>',lost:'<span class="ko">❌ ΔΕΝ ΠΕΡΑΣΕ</span>',void:'↩️ Άκυρο'}[s.s]||'⏳ Σε εξέλιξη';
       h+='<div class="card"><b>'+esc(s.n)+'</b> · '+v+'<div class="muted">'+(s.f?'ελάχιστη απόδοση ':'απόδοση ')+s.o.toFixed(2)+' · εκτιμώμενη πιθανότητα '+(s.p>=0.1?Math.round(s.p*100)+'%':(s.p*100).toFixed(1)+'%')+' (1 στις '+Math.round(1/s.p)+')</div>';
       s.L.forEach(function(l){h+='<div class="tk"><span class="ic">'+(IC[l.r]||'⏳')+'</span><div><b>'+esc(l.h)+' – '+esc(l.a)+'</b> <span class="sc">'+esc(l.sc)+'</span><div class="muted">'+esc(l.lb)+(l.o?' @ '+Number(l.o).toFixed(2):'')+'</div></div></div>';});
@@ -1640,7 +1644,10 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             {"type": "line", "data": {"labels": labels, "datasets": ds},
              "options": {"scales": {"y": {"title": {"display": True, "text": "μονάδες"}}}}}) + "</div>"
     daysum_html = _day_summary_html(today_slips, cidx, tctx)
-    sec["today"] = (_hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
+    _early = (not cfg.get("_demo")) and 6 <= now.astimezone(ZoneInfo(cfg["timezone"])).hour < int((cfg.get("slip") or {}).get("main_from_hour", 9))
+    _banner = ("<div class='card'><p>⏳ <b>Πρωινή φάση:</b> τώρα βγαίνουν μόνο τα ☀️ πρωινά δελτία. Τα υπόλοιπα της ημέρας (Προτεινόμενο, Safe, Over κ.λπ.) βγαίνουν "
+               f"από τις {int((cfg.get('slip') or {}).get('main_from_hour', 9)):02d}:00, με πιο φρέσκες αποδόσεις.</p></div>") if _early else ""
+    sec["today"] = (_banner + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
                     + _lottery_html(P, lists, cfg, cidx, tctx, view))
     from .stats import TAB_LIST
     ydays = {tid: _yesterday_card(st, lname) for tid, lname in TAB_LIST.items() if tid in sec}

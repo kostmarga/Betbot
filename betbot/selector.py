@@ -558,7 +558,7 @@ US_SPORTS = ("basketball", "nfl")      # αθλήματα «πόντων» με 
 
 
 def build_slip(cands, lo, hi, min_legs, max_legs, cfg, exclude=frozenset(), max_basket=99,
-               step=0.02, keep=6, require_families=None):
+               step=0.02, keep=6, require_families=None, objective="p"):
     """Group-knapsack DP: το πολύ μία επιλογή ανά αγώνα, μέγιστο Σlog(p),
     με συνολική απόδοση στο [lo, hi]."""
     max_per_league = cfg["selection"]["max_legs_per_league"]
@@ -584,7 +584,7 @@ def build_slip(cands, lo, hi, min_legs, max_legs, cfg, exclude=frozenset(), max_
                         continue
                     if it["sport"] in US_SPORTS and sum(1 for l in legs if l["sport"] in US_SPORTS) >= max_basket:
                         continue
-                    new.setdefault((k + 1, w2), []).append((score + math.log(it["p"]), legs + (it,)))
+                    new.setdefault((k + 1, w2), []).append((score + math.log(it["odds"] if objective == "odds" else it["p"]), legs + (it,)))
         for key in new:
             new[key] = sorted(new[key], key=lambda x: -x[0])[:keep]
         states = new
@@ -699,7 +699,8 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
         inwin = lambda c: fh <= parse_iso(c["kickoff"]).astimezone(_tz).hour < th
         mpool = [c for c in ok if not_blocked(c, "recommended") and not_blocked(c, "safe") and c["p"] >= mc["min_leg_prob"]
                  and mc.get("min_odds", 1.1) <= c["odds"] <= mc.get("max_leg_odds", 1.7) and (c.get("q_sharp") or not mc.get("require_sharp", True)) and inwin(c)]
-        out["morning"] = {"slip": build_slip(mpool, mc["min_total"], mc["max_total"], mc["min_legs"], mc["max_legs"], cfg, max_basket=1)}
+        out["morning"] = {"slip": build_slip(mpool, mc["min_total"], mc["max_total"], mc["min_legs"], mc["max_legs"], cfg,
+                                              max_basket=mc.get("max_basketball_legs", 99), objective=mc.get("objective", "p"))}
     else:
         out["morning"] = {"slip": None}
 

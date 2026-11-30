@@ -196,8 +196,7 @@ class Page:
         ret = f"<div class='tile'><div class='k'>Αν κερδίσει</div><div class='v pos'>{stake * sl['total_odds']:.2f}€</div></div>" if stake else ""
         pm = f"{sl['p_market'] * 100:.1f}%" if sl.get("p_market") else "—"
         # Δελτίο χωρίς απόδοση πρακτορείου («δίκαιη» ελάχιστη απόδοση): το αναμενόμενο κέρδος δεν έχει νόημα
-        ev_tile = "" if sl.get("fair") else (f"<div class=\"tile\"><div class=\"k\">Αναμενόμενο ανά 1€</div><div class=\"v "
-                                            f"{'pos' if sl['p_win'] * sl['total_odds'] >= 1 else ''}\">{(sl['p_win'] * sl['total_odds'] - 1) * 100:+.0f}%</div></div>")
+        ev_tile = ""        # 1/12/2026 (αίτημα χρήστη): δεν δείχνουμε «αναμενόμενο κέρδος»/δίκαιη τιμή στα δελτία· μόνο πιθανότητα
         lbl = [f"{l['home'][:12]}–{l['away'][:12]}" for l in sl["legs"]]
         ch = self.chart({
             "type": "bar",
@@ -788,8 +787,8 @@ CHECK_JS = r"""
       }).join('');
       var odds=allo?o:null, ev=odds?(p*odds-1):null;
       sum.innerHTML='<div class="tiles"><div class="tile"><div class="k">Πιθανότητα να περάσουν ΟΛΑ</div><div class="v">'+(p>=0.1?pc(p):(p*100).toFixed(1)+'%')+'</div><div class="muted">1 στις '+Math.max(1,Math.round(1/p))+'</div></div>'+
-        (odds?'<div class="tile"><div class="k">Συνολική απόδοση</div><div class="v">'+odds.toFixed(2)+'</div></div><div class="tile"><div class="k">Αναμενόμενο κέρδος ανά 1€</div><div class="v '+(ev>0?'pos':'neg')+'">'+(ev>=0?'+':'')+(ev*100).toFixed(0)+'%</div></div>':'<div class="tile"><div class="k">Απόδοση</div><div class="v">—</div><div class="muted">λείπει τιμή σε κάποιο σκέλος</div></div>')+
-        '</div><p class="muted">Γινόμενο των πιθανοτήτων του bot (χωρίς διόρθωση συσχέτισης). 🟢 ≥75% · 🟡 62–75% · 🔴 κάτω από 62%. Το αναμενόμενο κέρδος βγαίνει αρνητικό όταν η τιμή του πρακτορείου είναι κάτω από τη δίκαιη.</p>'+
+        (odds?'<div class="tile"><div class="k">Συνολική απόδοση</div><div class="v">'+odds.toFixed(2)+'</div></div>':'<div class="tile"><div class="k">Απόδοση</div><div class="v">—</div><div class="muted">λείπει τιμή σε κάποιο σκέλος</div></div>')+
+        '</div><p class="muted">Γινόμενο των πιθανοτήτων του bot (χωρίς διόρθωση συσχέτισης). 🟢 ≥75% · 🟡 62–75% · 🔴 κάτω από 62%.</p>'+
         (warn.length?'<p>⚠️ Προσοχή σε: '+warn.slice(0,4).map(esc).join(' · ')+'</p>':'');
     }
     var f=q.trim().toLowerCase(), list=rows;
@@ -950,7 +949,7 @@ SHOT_JS = r"""
     out.innerHTML='<p class="muted">Αναγνώρισα '+res.length+' γραμμές. Έλεγξε την επιλογή κάθε γραμμής (μπορεί να χρειαστεί διόρθωση) και πάτα «Προσθήκη».</p>'+res.map(function(r,i){
       if(r.unmatched)return '<div class="chkrow"><div><b>❓ '+esc(r.teams.join(' – ')||r.title)+'</b><div class="muted">'+esc(r.title)+(r.odds?' @'+r.odds.toFixed(2):'')+' — δεν βρήκα αυτόν τον αγώνα στη λίστα του bot (έχει ήδη ξεκινήσει, είναι άλλη διοργάνωση ή δεν τον καλύπτω).</div></div></div>';
       var opt=r.opts.map(function(c,j){return '<option value="'+j+'"'+(r.pick===c?' selected':'')+'>'+esc(c.lb)+(c.o?' @'+c.o.toFixed(2):'')+' — '+Math.round(c.p*100)+'%</option>';}).join('');
-      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+(r.bb?' · Bet Builder':'')+(r.m.rows[0]&&r.m.rows[0].st?' · ⏱ ο αγώνας έχει ήδη ξεκινήσει (πιθανότητα όπως ήταν πριν την έναρξη)':'')+'</div>'+(r.pick&&r.odds?'<div>'+(r.odds>=1/r.pick.p?'✅':'⚠️')+' η τιμή σου '+r.odds.toFixed(2)+' · δίκαιη τιμή '+(1/r.pick.p).toFixed(2)+'</div>':'')+
+      return '<div class="chkrow" style="align-items:flex-start"><div style="flex:1"><b>'+esc(r.m.h)+' – '+esc(r.m.a)+'</b><div class="muted">διάβασα: '+esc(r.text.slice(0,90))+(r.odds?' · απόδοση '+r.odds.toFixed(2):'')+(r.bb?' · Bet Builder':'')+(r.m.rows[0]&&r.m.rows[0].st?' · ⏱ ο αγώνας έχει ήδη ξεκινήσει (πιθανότητα όπως ήταν πριν την έναρξη)':'')+'</div>'+
         '<select data-sel="'+i+'" style="width:100%;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink)">'+(r.pick?'':'<option value="-1" selected>— διάλεξε επιλογή —</option>')+opt+'</select></div></div>';}).join('')+
       '<p><button type="button" id="shot-add" style="padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--ink);color:var(--plane)">Προσθήκη στο δελτίο μου</button></p>';
     document.getElementById('shot-add').onclick=function(){var sels=out.querySelectorAll('select[data-sel]'),added=0; Array.prototype.forEach.call(sels,function(s){var i=+s.getAttribute('data-sel'),j=+s.value; if(j<0)return; var c=window.__shotRes[i].opts[j]; if(c&&window.__chkAdd(c))added++;}); st.textContent='Προστέθηκαν '+added+' σκέλη στο «Το δελτίο μου» πάνω.'; window.scrollTo({top:root.offsetTop,behavior:'smooth'});};
@@ -976,6 +975,70 @@ CHECK_CSS = """<style>
 .chkrow button{border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:10px;min-width:40px;min-height:40px;font-size:18px;cursor:pointer}
 #chk-q{width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:16px;box-sizing:border-box}
 </style>"""
+
+
+CAT_DESC = {
+    "morning": "Τα πιο σίγουρα σκέλη (≥75%, με Pinnacle) αγώνων που ξεκινούν 10:00–17:00, όσο μεγαλύτερη απόδοση γίνεται (2,0–6,0). Αν δεν υπάρχουν, δεν βγαίνει.",
+    "recommended": "Το βασικό μας δελτίο: 2–3 σκέλη με υψηλή πιθανότητα και απόδοση περίπου 1,9–2,2 (στο «Χαμηλή πιθανότητα» μεγαλύτερη απόδοση με πιο χαλαρά όρια).",
+    "safe": "Το πιο συντηρητικό δελτίο: τα πιο πιθανά σκέλη της ημέρας με χαμηλές αποδόσεις, απόδοση περίπου 1,9–2,3.",
+    "overs": "Μόνο Over/Under γκολ, πολλά σκέλη, απόδοση περίπου 8–25. Λαχείο: χαμηλή πιθανότητα, ποντάρισμα 1€.",
+    "btts": "Μόνο «Goal-Goal» (και οι δύο σκοράρουν), απόδοση περίπου 3–9.",
+    "x10": "Δελτίο με απόδοση περίπου 10, από σκέλη με καλή πιθανότητα. Λαχείο, ποντάρισμα 1€.",
+    "x30": "Δελτίο με απόδοση περίπου 30. Λαχείο, ποντάρισμα 1€.",
+    "x100": "Δελτίο με απόδοση περίπου 100. Λαχείο, ποντάρισμα 1€.",
+    "corners": "Κόρνερ Over/Under (χωρίς απόδοση πρακτορείου: δίνει την ελάχιστη απόδοση που αξίζει).",
+    "cards": "Κάρτες Over/Under (πόντοι κράτησης, χωρίς απόδοση πρακτορείου).",
+    "throw_ins": "Πλάγια Over/Under (χωρίς απόδοση πρακτορείου).",
+    "players": "Σκέλη παικτών (σουτ, φάουλ κ.λπ.), μόνο με επίσημη ενδεκάδα.",
+    "nba_pts": "Πόντοι παικτών NBA (πειραματικό).",
+    "combo": "Συνδυαστικό από διαφορετικές αγορές (κλειστό: μόνο σκιώδες).",
+}
+
+
+def _cat_story(tid, cfg, paper, st) -> str:
+    """Για κάθε κατηγορία: τι κάνει, αποτελέσματα ανά επίπεδο (Υψηλή/Μέση/Χαμηλή) και «τι μάθαμε από τα λάθη»."""
+    from .insights import grp
+    from .paper import CAT_NAME, split_list_name
+    from .stats import TAB_LIST
+    cat = TAB_LIST.get(tid, tid)
+    rows = {r["tier"]: r for r in (paper or {}).get("rows", []) if r["cat"] == cat}
+    need = int(((paper or {}).get("need")) or 30)
+    tn = {"strong": "Υψηλή πιθανότητα", "balanced": "Μέση πιθανότητα", "bold": "Χαμηλή πιθανότητα"}
+    trs = ""
+    for t in ("strong", "balanced", "bold"):
+        r = rows.get(t)
+        rule = E(tier_rule(cfg, t, cat) or "")
+        if not r or not r["n"]:
+            trs += f"<tr><td>{tn[t]}</td><td class='muted'>{rule}</td><td colspan='3' class='muted'>δεν έχει εκδοθεί ακόμα</td></tr>"
+            continue
+        hit = "—" if r["hit"] is None else f"{r['hit'] * 100:.0f}%"
+        exp = "—" if not r.get("avg_p") else f"{r['avg_p'] * 100:.0f}%"
+        pl = "—" if r.get("fair") else f"{r['profit']:+.1f}€"
+        trs += (f"<tr><td><b>{tn[t]}</b></td><td class='muted'>{rule}</td><td>{r['settled']}/{need}<div class='bar2'><i style='width:{min(100, round(100 * r['settled'] / need))}%'></i></div></td>"
+                f"<td>{r['won']}✅ {r['lost']}❌ {r['open']}⏳<div class='muted'>επιτυχία {hit} · αναμ. {exp}</div></td><td>{pl}</td></tr>")
+    # λάθη: χαμένα δελτία αυτής της κατηγορίας (όλα τα επίπεδα), από τα πρόσφατα
+    lost, grps, last = 0, defaultdict(int), []
+    for sl in (st or {}).get("recent", []):
+        ln = str(sl.get("list_name") or "")
+        if split_list_name(ln)[1] != cat or sl.get("status") != "lost":
+            continue
+        lost += 1
+        for l in sl["legs"]:
+            if l.get("result") == "lost":
+                grps[grp(l)] += 1
+                if len(last) < 5:
+                    last.append(f"{E(str(l.get('home', ''))[:16])} – {E(str(l.get('away', ''))[:16])}: <b>{E(str(l.get('label') or ''))}</b>")
+    learn = ""
+    if lost:
+        top = sorted(grps.items(), key=lambda kv: -kv[1])[:3]
+        learn = (f"<p style='margin:10px 0 4px'><b>Τι μάθαμε από τα λάθη</b> <span class='muted'>(τελευταία {lost} χαμένα δελτία αυτής της κατηγορίας)</span></p>"
+                 "<ul style='margin:0 0 0 18px'><li>Σκέλη που τα έριξαν συχνότερα: " + ", ".join(f"{E(k)} ({v})" for k, v in top) + "</li>"
+                 + "".join(f"<li class='muted'>{x}</li>" for x in last) + "</ul>")
+    else:
+        learn = "<p class='muted' style='margin:10px 0 0'>Δεν υπάρχουν ακόμα χαμένα δελτία αυτής της κατηγορίας στο πρόσφατο ιστορικό.</p>"
+    return (f"<div class='card'><h3>{E(CAT_NAME.get(cat, cat))}: τι κάνει και πώς πάει</h3><p class='muted'>{E(CAT_DESC.get(tid, ''))}</p>"
+            "<div class='tbl'><table><thead><tr><th>Επίπεδο</th><th>Κανόνας</th><th>Κριθέντα</th><th>Αποτέλεσμα</th><th>Κέρδος</th></tr></thead><tbody>"
+            + trs + "</tbody></table></div>" + learn + "</div>")
 
 
 def _check_html() -> str:
@@ -1713,14 +1776,11 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             if tid not in sec:
                 continue
             panes = [("balanced", sec[tid])] + [(t, sec_t[t][tid]) for t in ("strong", "bold") if t in sec_t and tid in sec_t[t]]
-            # Προεπιλογή (20/11/2026, αίτημα χρήστη): «Υψηλή πιθανότητα» (σκέλη ≥75%, το πιο σίγουρο)· αλλιώς το «Μέση»
-            dflt = (cfg.get("ui") or {}).get("default_tier", "strong")
-            if dflt not in dict(panes):
-                dflt = "balanced"
-            bar = ("<div class='tiersel' role='group' aria-label='Επίπεδο ρίσκου'>"
-                   + "".join(f"<button data-tier='{t}' aria-pressed='{str(t == dflt).lower()}'><i class='dot d-{t}'></i><b>{n}</b><span>{E(tier_rule(cfg, t, tid) or d)}</span></button>"
-                             for t, n, d in TIER_META if t in dict(panes)) + "</div>")
-            sec[tid] = bar + "".join(f"<div class='tierpane' data-tier='{t}'{'' if t == dflt else ' hidden'}>{h}</div>" for t, h in panes)
+            # 1/12/2026 (αίτημα χρήστη): δείχνουμε ΟΛΑ τα επίπεδα μαζί (Υψηλή → Μέση → Χαμηλή), με ανάλυση της κατηγορίας από πάνω
+            pm = dict(panes)
+            blocks = "".join(f"<div class='tierpane' data-tier='{t}'><h3 style='margin:18px 2px 6px'><i class='dot d-{t}'></i> {E(n)} <span class='muted'>· {E(tier_rule(cfg, t, tid) or d)}</span></h3>{pm[t]}</div>"
+                             for t, n, d in TIER_META if t in pm)
+            sec[tid] = _cat_story(tid, cfg, paper, st) + blocks
     for tid, h in ydays.items():       # «Χθες» κάτω από το σημερινό δελτίο, εκτός των επιπέδων ρίσκου
         sec[tid] = sec[tid] + h
     body = "".join(f"<section class='tab{' on' if i == 0 else ''}' id='t-{tid}' role='tabpanel'>{sec.get(tid, '')}</section>"

@@ -1446,6 +1446,35 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
                          f"<div class='tile'><div class='k'>Μέσο edge</div><div class='v'>{f(vs['edge'])}</div></div>"
                          f"<div class='tile'><div class='k'>CLV ({vs['clv_n']})</div><div class='v'>{f(vs['clv'])}</div></div></div>"
                          "<div class='tbl'><table><thead><tr><th>Επιλογή</th><th>Edge</th><th>CLV</th><th></th></tr></thead><tbody>" + trs + "</tbody></table></div></div>")
+    ov = (st or {}).get("overall")
+    if ov and rows:
+        main = {r["cat"]: r for r in rows if r["tier"] == "balanced"}
+        oth = defaultdict(int)
+        for r in rows:
+            if r["tier"] != "balanced":
+                oth[r["cat"]] += r["settled"]
+        order = [c for c in CATS if c in main and main[c]["n"]]
+        trs = ""
+        for c in order:
+            r = main[c]; fair = r.get("fair")
+            pct = min(100, round(100 * r["settled"] / need))
+            roi = "—" if fair or r["roi"] is None or not r["settled"] else f"{r['roi'] * 100:+.0f}%"
+            pl = "—" if fair else f"{r['profit']:+.1f}€"
+            extra_n = f" <span class='muted'>(+{oth[c]} άλλα επίπεδα)</span>" if oth.get(c) else ""
+            trs += (f"<tr><td>{E(CAT_NAME[c])}</td><td>{r['n']}</td><td><b>{r['settled']}</b>/{need}{extra_n}<div class='bar2'><i style='width:{pct}%'></i></div></td>"
+                    f"<td>{r['won']}✅ {r['lost']}❌ {r['open']}⏳</td><td>{pl}</td><td>{roi}</td></tr>")
+        hit = f"{ov['lw'] / ov['legs']:.0%}" if ov["legs"] else "—"
+        expd = f"{ov['exp'] / ov['legs']:.0%}" if ov["legs"] else "—"
+        tl3 = lambda k, v, c="": f"<div class='tile'><div class='k'>{k}</div><div class='v {c}'>{v}</div></div>"
+        sh_txt = (f"Κρυφά (πειραματικά) δελτία που τρέχουν στο παρασκήνιο: <b>{ov['shadow_n']}</b> (κριθέντα {ov['shadow_done']}, από αυτά κερδισμένα {ov['shadow_won']}). "
+                  "Δεν εμφανίζονται ως προτάσεις και δεν μετράνε στα νούμερα παραπάνω.") if ov.get("shadow_n") else ""
+        G["total"].insert(0, "<div class='card'><h3>📋 Συνολική εικόνα</h3><p class='muted'>Όλα όσα έχουν παιχτεί μέχρι σήμερα, σε όλες τις κατηγορίες (εικονικά). "
+                          f"Κάθε κατηγορία χρειάζεται {need} κριθέντα δελτία για να βγει συμπέρασμα.</p><div class='tiles'>"
+                          + tl3("Ματς που έχουν παιχτεί", ov["matches"]) + tl3("Σκέλη που κρίθηκαν", ov["legs"])
+                          + tl3("Σκέλη ✅", ov["lw"], "pos") + tl3("Σκέλη ❌", ov["ll"], "neg")
+                          + tl3("Επιτυχία σκελών", hit) + tl3("Αναμενόταν", expd) + "</div>"
+                          "<div class='tbl'><table><thead><tr><th>Κατηγορία</th><th>Εκδόθηκαν</th><th>Κριθέντα / στόχος</th><th>Αποτέλεσμα</th><th>Κέρδος</th><th>ROI</th></tr></thead><tbody>"
+                          + trs + "</tbody></table></div>" + (f"<p class='muted' style='margin-top:10px'>{sh_txt}</p>" if sh_txt else "") + "</div>")
     G["more"].append(_goals_card(goals))
     G["more"].append(extra_html)
     return _assemble_analysis(G)

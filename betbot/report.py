@@ -1330,7 +1330,7 @@ var k0='day';try{var t=localStorage.getItem('betbot_an');if(t&&bar.querySelector
 
 def _assemble_analysis(G) -> str:
     """Η Ανάλυση σε 4 ενότητες: Ημέρα · Σύνολο · Μαθήματα · Περισσότερα (λεπτομέρειες)."""
-    tabs = (("day", "📅 Ημέρα"), ("total", "📊 Σύνολο"), ("lessons", "🧠 Μαθήματα"), ("more", "🗂 Περισσότερα"))
+    tabs = (("day", "📅 Ημέρα"), ("total", "📊 Σύνολο"), ("cats", "🗂 Κατηγορίες"), ("lessons", "🧠 Μαθήματα"), ("more", "📎 Περισσότερα"))
     nav = "<div class='ansnav' id='ansnav'>" + "".join(f"<button type='button' data-s='{k}' aria-pressed='false'>{lab}</button>" for k, lab in tabs) + "</div>"
     secs = "".join(f"<div class='ansec' data-s='{k}' hidden>{''.join(G[k]) or '<div class=card><p class=muted>Δεν υπάρχουν ακόμα δεδομένα εδώ.</p></div>'}</div>" for k, _ in tabs)
     return ANALYSIS_CSS + nav + secs + ANALYSIS_JS
@@ -1340,7 +1340,7 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
     """📊 Ανάλυση: συμπεράσματα, scorecards ανά κατηγορία/ρίσκο, γραφήματα, βαθμονόμηση."""
     from .paper import CAT_NAME, CATS, TIER_NAME, TIERS
     out = []
-    G = {k: [] for k in ("day", "total", "funds", "legs", "lessons", "more")}      # ομάδες καρτελών της Ανάλυσης
+    G = {k: [] for k in ("day", "total", "funds", "legs", "cats", "lessons", "more")}      # ομάδες καρτελών της Ανάλυσης
     rows = paper["rows"] if paper else []
     R = {(r["cat"], r["tier"]): r for r in rows}
     tot_settled = sum(r["settled"] for r in rows if not r.get("fair"))
@@ -1556,6 +1556,13 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
             + (f"<p class='muted' style='margin:10px 0 2px'>Πιο αδύναμες αγορές της εβδομάδας:</p><ul style='margin:0 0 0 18px'>{_wl}</ul>" if _wl else "") + "</div>")
     G["more"].append(_goals_card(goals))
     G["more"].append(extra_html)
+    for _tid in SLIP_TABS:                    # 🗂 Κατηγορίες: τι κάνει η κάθε κατηγορία και πώς πάει ανά επίπεδο (Υψηλή/Μέση/Χαμηλή) + μαθήματα από τα λάθη
+        if _tid == "combo" or not (cfg["lists"].get(_tid) or {}).get("enabled", True):
+            continue
+        _card = _cat_story(_tid, cfg, paper, st)
+        if _tid == "nba_pts" and _card.count("δεν έχει εκδοθεί ακόμα") >= 3:
+            continue
+        G["cats"].append(_card)
     return _assemble_analysis(G)
 
 
@@ -1796,7 +1803,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             pm = dict(panes)
             blocks = "".join(f"<div class='tierpane' data-tier='{t}'><h3 style='margin:18px 2px 6px'><i class='dot d-{t}'></i> {E(n)} <span class='muted'>· {E(tier_rule(cfg, t, tid) or d)}</span></h3>{pm[t]}</div>"
                              for t, n, d in TIER_META if t in pm)
-            sec[tid] = _cat_story(tid, cfg, paper, st) + blocks
+            sec[tid] = blocks            # η ανάλυση κατηγορίας («τι κάνει και πώς πάει») είναι πλέον στην Ανάλυση → 🗂 Κατηγορίες
     for tid, h in ydays.items():       # «Χθες» κάτω από το σημερινό δελτίο, εκτός των επιπέδων ρίσκου
         sec[tid] = sec[tid] + h
     body = "".join(f"<section class='tab{' on' if i == 0 else ''}' id='t-{tid}' role='tabpanel'>{sec.get(tid, '')}</section>"
@@ -1872,8 +1879,8 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
    try {{ localStorage.setItem('betbot_tier2', t); }} catch(e) {{}}
  }}
  document.querySelectorAll('.tiersel button').forEach(b => b.addEventListener('click', () => setTier(b.dataset.tier)));
- try {{ const t = localStorage.getItem('betbot_tier2'); if (t && document.querySelector('.tierpane[data-tier="'+t+'"]')) setTier(t); }} catch(e) {{}}
- barBtns.forEach(b => b.addEventListener('click', () => show(lastIn[b.dataset.g] || GR[b.dataset.g][0])));
+ const firstWithSlip = g => (GR[g] || []).find(t => document.querySelector('#t-' + t + ' .card.slip')) || GR[g][0];     // στα Δελτία ανοίγει η πρώτη κατηγορία που ΕΧΕΙ δελτίο
+ barBtns.forEach(b => b.addEventListener('click', () => show(lastIn[b.dataset.g] || (b.dataset.g === 'slips' ? firstWithSlip('slips') : GR[b.dataset.g][0]))));
  chipBtns.forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
  let start = 'today';      // κάθε νέα μέρα ανοίγει στο πλάνο· η μνήμη καρτέλας ισχύει μόνο μέσα στην ίδια μέρα
  try {{ const v = (localStorage.getItem('betbot_tab') || '').split('|'); if (v[0] === new Date().toDateString() && document.getElementById('t-'+v[1])) start = v[1]; }} catch(e) {{}}

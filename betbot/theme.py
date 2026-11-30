@@ -121,6 +121,8 @@ table.picks.v2 td.v{display:none}table.picks.v2 td[data-l]::before{display:none}
 table.picks.v2 td.p details{margin-top:6px}table.picks.v2 td.p summary{font-size:12px;color:var(--muted);cursor:pointer}
 .pbar{height:5px;border-radius:99px;background:var(--grid);margin-top:4px;overflow:hidden;width:64px;margin-left:auto}
 .pbar i{display:block;height:100%;border-radius:99px;background:var(--muted)}.pbar.hi i{background:var(--pos,#16a34a)}.pbar.mid i{background:#f59e0b}.pbar.lo i{background:var(--neg,#dc2626)}
+.slip-odds .minp{display:none}
+.find{margin-top:8px}.findbtn{font-size:11px;padding:2px 8px}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0}.d-strong{background:var(--s3)}.d-balanced{background:var(--s4)}.d-bold{background:var(--s2)}
 /* --- πίνακες --- */
 .tbl{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}

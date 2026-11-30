@@ -210,7 +210,7 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
                      keep_first=True, fresh_after=fresh_after)
 
     # ΣΕΙΡΑ ΠΡΟΤΕΡΑΙΟΤΗΤΑΣ: πρώτα το Safe (σκέλη ≥75%, τα πιο σίγουρα), μετά το Προτεινόμενο, Over κ.λπ.· τα λαχεία παίρνουν ό,τι αγώνες απομένουν
-    for lid in ("safe", "recommended", "overs", "btts", "nba_pts", "x10", "x30", "x100", "combo"):
+    for lid in ("morning", "safe", "recommended", "overs", "btts", "nba_pts", "x10", "x30", "x100", "combo"):
         lc_ = cfg["lists"].get(lid) or {}
         if not lc_.get("enabled", True):
             # ΚΛΕΙΣΤΗ λίστα (Συνδυαστικό από 17/11, Over/BTTS/λαχεία από 27/11/2026: χαμηλή πιθανότητα, αίτημα χρήστη): φτιάχνεται και κρίνεται στο

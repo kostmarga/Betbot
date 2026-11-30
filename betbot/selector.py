@@ -20,7 +20,7 @@ import numpy as np
 
 from . import movement, rules
 from .models import COUNT_LABEL, PROP_LABEL
-from .util import iso, log, norm_team
+from .util import iso, log, norm_team, parse_iso
 
 GROUPS = {"1X2": ["1", "X", "2"], "OU": ["OVER", "UNDER"], "BTTS": ["YES", "NO"],
           "ML": ["HOME", "AWAY"], "TOTAL": ["OVER", "UNDER"], "SPREAD": ["HOME", "AWAY"],
@@ -621,7 +621,7 @@ def tier_cfg(cfg, tier):
     c = copy.deepcopy(cfg)
     d = float(t.get("leg_prob_delta", 0))
     for name, lst in c["lists"].items():
-        if name in ("x10", "x30", "x100"):
+        if name in ("x10", "x30", "x100", "morning"):
             continue            # λαχεία: το όριο σκέλους ΔΕΝ χαλαρώνει στο «Χαμηλή πιθανότητα» (28/11/2026: δελτίο 100+ με σκέλη ~58% δεν ήταν «safe»)
         if isinstance(lst, dict) and "min_leg_prob" in lst:
             lst["min_leg_prob"] = round(min(0.92, max(0.45, lst["min_leg_prob"] + d)), 3)
@@ -688,6 +688,20 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
     out["safe"] = {"picks": safe_list,
                    "slip": build_slip(spool, sc["min_total"], sc["max_total"], sc["min_legs"], sc["max_legs"], cfg,
                                       max_basket=sc.get("max_basketball_legs", 1)) if "min_total" in sc else None}
+
+    # ☀️ ΠΡΩΙΝΟ ΔΕΛΤΙΟ (30/11/2026, αίτημα χρήστη): μόνο αγώνες με έναρξη μέσα στο παράθυρο ωρών (Ελλάδα), ≥3 ΠΟΛΥ σίγουρα σκέλη (p ≥ 75%) με Pinnacle· αν δεν
+    # υπάρχουν αρκετά, ΔΕΝ βγαίνει δελτίο. Φτιάχνεται ΠΡΩΤΟ (βλ. main.save_lists) ώστε να πάρει τους δυνατότερους αγώνες του παραθύρου.
+    mc = L.get("morning") or {}
+    if mc and mc.get("enabled", True):
+        from zoneinfo import ZoneInfo
+        _tz = ZoneInfo(cfg["timezone"])
+        fh, th = int(mc.get("from_hour", 10)), int(mc.get("to_hour", 17))
+        inwin = lambda c: fh <= parse_iso(c["kickoff"]).astimezone(_tz).hour < th
+        mpool = [c for c in ok if not_blocked(c, "recommended") and not_blocked(c, "safe") and c["p"] >= mc["min_leg_prob"]
+                 and mc.get("min_odds", 1.1) <= c["odds"] <= mc.get("max_leg_odds", 1.7) and (c.get("q_sharp") or not mc.get("require_sharp", True)) and inwin(c)]
+        out["morning"] = {"slip": build_slip(mpool, mc["min_total"], mc["max_total"], mc["min_legs"], mc["max_legs"], cfg, max_basket=1)}
+    else:
+        out["morning"] = {"slip": None}
 
     # 🎯 10+ · 🔥 30+ · 🎰 100+
     for lid in ("x10", "x30", "x100"):

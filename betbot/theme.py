@@ -102,6 +102,27 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .drow .dp{font-weight:700;font-size:14px;white-space:nowrap}.drow .dgo{color:var(--muted);font-size:22px;line-height:1}
 .drow:active{transform:scale(.99)}
 @media (max-width:380px){.dtile .dn{font-size:22px}.dtile .dl{font-size:10px}}
+/* ΝΕΑ κάρτα σκέλους (1/12/2026) */
+table.picks.v2 thead{display:none}table.picks.v2,table.picks.v2 tbody{display:block}
+table.picks.v2 tr{display:grid;grid-template-columns:44px 1fr auto;grid-template-areas:"t m o" "t p q";gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--grid);align-items:start;background:none;margin:0}
+table.picks.v2 td{border:0;padding:0;text-align:left}
+table.picks.v2 td.t{grid-area:t;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted);text-align:center;line-height:1.15}
+table.picks.v2 td.t .tk{font-size:24px;line-height:1}table.picks.v2 td.t .scr{font-size:10.5px}
+table.picks.v2 td.m{grid-area:m;margin:0}table.picks.v2 td.p{grid-area:p;min-width:0}
+table.picks.v2 td.o{grid-area:o;text-align:right}table.picks.v2 td.o b{font-size:21px;font-family:var(--mono)}table.picks.v2 td.o .minp{display:none}
+table.picks.v2 td.q{grid-area:q;text-align:right;align-self:end}table.picks.v2 td.q b{font-size:13px;font-family:var(--mono)}
+table.picks.v2 td.v{display:none}table.picks.v2 td[data-l]::before{display:none}
+.teams{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:15px;line-height:1.25}.teams .vs{color:var(--muted)}
+.teams .tm{display:inline-flex;align-items:center;gap:6px;min-width:0}.teams b{font-weight:700}
+.crest{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;letter-spacing:.02em;color:#fff;background:hsl(var(--h) 52% 42%)}
+.lg{font-size:12px;margin:2px 0 0!important}
+.sel{display:inline-block;margin-top:2px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--border);font-size:13.5px;line-height:1.25}
+.sel b{font-weight:700}
+table.picks.v2 td.p details{margin-top:6px}table.picks.v2 td.p summary{font-size:12px;color:var(--muted);cursor:pointer}
+.pbar{height:5px;border-radius:99px;background:var(--grid);margin-top:4px;overflow:hidden;width:64px;margin-left:auto}
+.pbar i{display:block;height:100%;border-radius:99px;background:var(--muted)}.pbar.hi i{background:var(--pos,#16a34a)}.pbar.mid i{background:#f59e0b}.pbar.lo i{background:var(--neg,#dc2626)}
+.slip-odds .minp{display:none}
+.find{margin-top:8px}.findbtn{font-size:11px;padding:2px 8px}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0}.d-strong{background:var(--s3)}.d-balanced{background:var(--s4)}.d-bold{background:var(--s2)}
 /* --- πίνακες --- */
 .tbl{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}

@@ -116,6 +116,14 @@ def _badges(form):
                    f'{f["gf"]}-{f["ga"]}">{f["r"]}</span>' for f in reversed(form[:6])) or "—"
 
 
+def _crest(name) -> str:
+    """Μονόγραμμα ομάδας σε χρωματιστό κύκλο (χωρίς εξωτερικές εικόνες): ίδιο χρώμα για την ίδια ομάδα."""
+    import zlib
+    w = [x for x in re.split(r"[^A-Za-zΑ-Ωα-ωά-ώ0-9]+", str(name or "")) if x]
+    ini = ((w[0][0] + (w[1][0] if len(w) > 1 else (w[0][1] if len(w[0]) > 1 else ""))) if w else "?").upper()
+    return f"<span class='crest' style='--h:{zlib.crc32(str(name).encode('utf-8')) % 360}'>{E(ini)}</span>"
+
+
 class Page:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -168,18 +176,21 @@ class Page:
             fnd = "<div class='find'>" + "".join(
                 f"<button type='button' class='findbtn' data-q=\"{E(c['home'])}\" data-u='{u}'>{n}</button>"
                 for n, u in BOOKIES) + "</div>"
+        pv = c.get("p") or 0
+        pl = "hi" if pv >= 0.75 else "mid" if pv >= 0.62 else "lo"
+        details_body = f"{whyline}<ul class='why'>{why}</ul>{form}"
         return f"""<tr{attr}>
-<td class="t">{tk}{_when(c['kickoff'], self.tz)}{scr}</td>
-<td class="m"><b>{E(c['home'])}</b> – <b>{E(c['away'])}</b><br><span class="muted">{E(c['league_name'])}</span>{fnd}</td>
-<td class="p"><b>{E(c['label'])}</b> {mv_cell}{warn}{whyline}
-<details><summary>Όλοι οι λόγοι</summary><ul class="why">{why}</ul>{form}</details></td>
-<td class="n o" data-l="Απόδ.">{odds_cell}</td><td class="n q" data-l="Πιθαν."><b>{_pct(c['p'])}</b></td><td class="n v" data-l="Value">{edge_cell}</td></tr>"""
+<td class="t">{tk}<span class="tt">{_when(c['kickoff'], self.tz)}</span>{scr}</td>
+<td class="m"><div class="teams"><span class="tm">{_crest(c['home'])}<b>{E(c['home'])}</b></span><span class="vs">–</span><span class="tm">{_crest(c['away'])}<b>{E(c['away'])}</b></span></div><div class="muted lg">{E(c['league_name'])}</div>{fnd}</td>
+<td class="p"><div class="sel"><b>{E(c['label'])}</b> {mv_cell}</div>{warn}
+<details><summary>Γιατί αυτή η επιλογή</summary>{details_body}</details></td>
+<td class="n o" data-l="Απόδ.">{odds_cell}</td><td class="n q" data-l="Πιθαν."><b>{_pct(c['p'])}</b><div class="pbar {pl}"><i style="width:{min(100, round(pv * 100))}%"></i></div></td><td class="n v" data-l="Value">{edge_cell}</td></tr>"""
 
     def pick_table(self, picks, empty="Καμία επιλογή σήμερα.", find=False):
         if not picks:
             return f"<p class='muted'>{empty}</p>"
         rows = "".join(self.pick_row(c, find=find) for c in picks)
-        return ("<div class='tbl'><table class='picks'><thead><tr><th>Ώρα</th><th>Αγώνας</th><th>Επιλογή</th><th>Απόδ.</th>"
+        return ("<div class='tbl'><table class='picks v2'><thead><tr><th>Ώρα</th><th>Αγώνας</th><th>Επιλογή</th><th>Απόδ.</th>"
                 f"<th>Πιθαν.</th><th>Value</th></tr></thead><tbody>{rows}</tbody></table></div>")
 
     # ---------------- δελτίο ----------------

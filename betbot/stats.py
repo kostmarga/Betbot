@@ -212,7 +212,22 @@ def build(db, cfg, now):
         import logging
         logging.getLogger("betbot").warning("Value: %s", e)
         val = None
-    return {"value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
+    try:                                  # συνολική εικόνα (Ανάλυση → Σύνολο): μοναδικά ματς/σκέλη που κρίθηκαν + κρυφά (πειραματικά) δελτία
+        lu = {}
+        for sl in slips:
+            for l in sl["legs"]:
+                lu[(l["match_id"], l["market"], l["selection"], l.get("line"))] = l
+        done = [l for l in lu.values() if l.get("result") in ("won", "lost")]
+        sh = [x for x in db.slips() if str(x.get("list_name") or "").startswith("shadow_")]
+        overall = {"matches": len({l["match_id"] for l in done}), "legs": len(done), "lw": sum(1 for l in done if l["result"] == "won"),
+                   "ll": sum(1 for l in done if l["result"] == "lost"), "lo": sum(1 for l in lu.values() if l.get("result") in (None, "open")),
+                   "exp": sum((l.get("p") or 0) for l in done), "slips": len(slips),
+                   "shadow_n": len(sh), "shadow_done": sum(1 for x in sh if x["status"] in ("won", "lost")), "shadow_won": sum(1 for x in sh if x["status"] == "won")}
+    except Exception as e:
+        import logging
+        logging.getLogger("betbot").warning("Overall: %s", e)
+        overall = None
+    return {"overall": overall, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
             "grid": day_grid(slips, tz, today), "legs": leg_stats(slips), "today": today, "n_slips": len(slips), "today_slips": todays, "today_extra": today_extra,
             "calendar": calendar_data(db, db.slips(), tz, {**NAMES, "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "throw_ins": "↔️ Πλάγια", "players": "👤 Παίκτες"}, today),
             "recent": [s for s in sorted(slips, key=lambda s: s["created_at"], reverse=True) if _day(s, tz) < today][:60]}

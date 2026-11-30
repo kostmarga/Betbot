@@ -730,7 +730,7 @@ DASH_JS = r"""
     var m=Math.round((b.t-now)/60000), when=m<60?('σε '+m+' λεπτά'):('σε '+Math.floor(m/60)+'ω '+(m%60)+'λ');
     el.innerHTML='⏱ Επόμενος αγώνας: <b>'+esc(b.x.t)+'</b> <span class="muted">· '+esc(b.x.c)+' · '+new Date(b.t).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+' ('+when+')</span>';}
   function sync(){var chips=document.querySelectorAll('#daysum .chip'); if(!chips.length)return; var cnt={won:0,lost:0,live:0,wait:0,pending:0};
-    Array.prototype.forEach.call(chips,function(c){var m=(c.className.match(/b-(\w+)/)||[])[1]; if(m&&cnt[m]!=null)cnt[m]++; var id=c.getAttribute('data-chip'), r=d.querySelector('[data-chip-row="'+id+'"]'); if(r&&m){r.className='drow b-'+m; var ic=r.querySelector('.dic'); if(ic)ic.textContent=IC[m]||'';}});
+    Array.prototype.forEach.call(chips,function(c){var m=(c.className.match(/b-(\w+)/)||[])[1]; if(m&&cnt[m]!=null)cnt[m]++; var id=c.getAttribute('data-chip'), r=d.querySelector('[data-chip-row="'+id+'"]'); if(r&&m){r.className='drow s-'+m; var ic=r.querySelector('.dic'); if(ic)ic.textContent=IC[m]||'';}});
     var set=function(k,v){var e=document.getElementById('dt-'+k); if(e)e.textContent=v;}; set('won',cnt.won); set('lost',cnt.lost); set('live',cnt.live); set('pending',cnt.pending+cnt.wait);}
   d.addEventListener('click',function(e){var r=e.target.closest('[data-go]'); if(!r)return; var g=document.querySelector('.bar button[data-g=slips]'); if(g)g.click(); var c=document.querySelector('#cn-slips button[data-t="'+r.getAttribute('data-go')+'"]'); if(c)c.click();});
   var ds=document.getElementById('daysum'); if(ds&&window.MutationObserver){new MutationObserver(sync).observe(ds,{subtree:true,attributes:true,childList:true,characterData:true});}
@@ -760,7 +760,7 @@ def _today_dashboard(today_slips, cidx, tctx, loc, n_matches, cfg) -> str:
             if c == "pending" and (l.get("ko") or l.get("kickoff")):
                 kos.append({"ko": l.get("ko") or l.get("kickoff"), "t": f"{l.get('home', '')} – {l.get('away', '')}", "c": NAMES.get(lid, lid)})
         odds = "" if lid.startswith("fair_") else f" · απόδοση {fz['total_odds']:.2f}"
-        row = (f"<button type='button' class='drow b-{code}' data-chip-row='{lid}' data-go='{inv.get(lid, lid)}'>"
+        row = (f"<button type='button' class='drow s-{code}' data-chip-row='{lid}' data-go='{inv.get(lid, lid)}'>"
                f"<span class='dic'>{VERDICT_IC[code]}</span><span class='dmain'><b>{E(NAMES.get(lid, lid))}</b>"
                f"<small>{nw}/{len(legs)} σκέλη ✅{odds}</small></span><span class='dp'>{fmt_p(fz['model_prob'])}</span><span class='dgo'>›</span></button>")
         (grp_m if lid == "morning" else grp_r).append(row)

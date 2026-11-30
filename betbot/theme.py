@@ -97,7 +97,7 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .dnext{margin:10px 2px 4px;font-size:13px;line-height:1.4}
 .dgrp{margin:14px 2px 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .drow{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:12px 14px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:14px;font:inherit;text-align:left;cursor:pointer}
-.drow.b-won{border-left-color:var(--pos,#16a34a)}.drow.b-lost{border-left-color:var(--neg,#dc2626)}.drow.b-live{border-left-color:#f59e0b}
+.drow.s-won{border-left-color:var(--pos,#16a34a)}.drow.s-lost{border-left-color:var(--neg,#dc2626)}.drow.s-live{border-left-color:#f59e0b}
 .drow .dic{font-size:20px;line-height:1}.drow .dmain{flex:1;min-width:0}.drow .dmain b{display:block;font-size:15px}.drow .dmain small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .drow .dp{font-weight:700;font-size:14px;white-space:nowrap}.drow .dgo{color:var(--muted);font-size:22px;line-height:1}
 .drow:active{transform:scale(.99)}

@@ -1799,11 +1799,24 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             if tid not in sec:
                 continue
             panes = [("balanced", sec[tid])] + [(t, sec_t[t][tid]) for t in ("strong", "bold") if t in sec_t and tid in sec_t[t]]
-            # 1/12/2026 (αίτημα χρήστη): δείχνουμε ΟΛΑ τα επίπεδα μαζί (Υψηλή → Μέση → Χαμηλή), με ανάλυση της κατηγορίας από πάνω
+            # 1/12/2026 (αίτημα χρήστη): ξανά επιλογέας επιπέδου (Υψηλή/Μέση/Χαμηλή) όπως πριν, με πιο όμορφο σχεδιασμό: κάθε κουμπί δείχνει κανόνα, δελτία σήμερα και ιστορικό
+            dflt = (cfg.get("ui") or {}).get("default_tier", "strong")
+            if dflt not in dict(panes):
+                dflt = "balanced"
+            from .stats import TAB_LIST
+            _cat = TAB_LIST.get(tid, tid)
+            _rows = {r["tier"]: r for r in (paper or {}).get("rows", []) if r["cat"] == _cat}
             pm = dict(panes)
-            blocks = "".join(f"<div class='tierpane' data-tier='{t}'><h3 style='margin:18px 2px 6px'><i class='dot d-{t}'></i> {E(n)} <span class='muted'>· {E(tier_rule(cfg, t, tid) or d)}</span></h3>{pm[t]}</div>"
-                             for t, n, d in TIER_META if t in pm)
-            sec[tid] = blocks            # η ανάλυση κατηγορίας («τι κάνει και πώς πάει») είναι πλέον στην Ανάλυση → 🗂 Κατηγορίες
+
+            def _btn(t, n, d):
+                nslip = pm[t].count('class="card slip"')
+                today = f"{nslip} δελτίο{'' if nslip == 1 else 'α'} σήμερα" if nslip else "κανένα σήμερα"
+                r = _rows.get(t)
+                rec = f"✅{r['won']} ❌{r['lost']}" if r and (r["won"] or r["lost"]) else "—"
+                return (f"<button data-tier='{t}' aria-pressed='{str(t == dflt).lower()}'><b><i class='dot d-{t}'></i>{E(n)}</b>"
+                        f"<span>{E(tier_rule(cfg, t, tid) or d)}</span><em>{today} · {rec}</em></button>")
+            bar = ("<div class='tiersel' role='group' aria-label='Επίπεδο ρίσκου'>" + "".join(_btn(t, n, d) for t, n, d in TIER_META if t in pm) + "</div>")
+            sec[tid] = bar + "".join(f"<div class='tierpane' data-tier='{t}'{'' if t == dflt else ' hidden'}>{h}</div>" for t, h in panes)
     for tid, h in ydays.items():       # «Χθες» κάτω από το σημερινό δελτίο, εκτός των επιπέδων ρίσκου
         sec[tid] = sec[tid] + h
     body = "".join(f"<section class='tab{' on' if i == 0 else ''}' id='t-{tid}' role='tabpanel'>{sec.get(tid, '')}</section>"
@@ -1879,6 +1892,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
    try {{ localStorage.setItem('betbot_tier2', t); }} catch(e) {{}}
  }}
  document.querySelectorAll('.tiersel button').forEach(b => b.addEventListener('click', () => setTier(b.dataset.tier)));
+ try {{ const t = localStorage.getItem('betbot_tier2'); if (t && document.querySelector('.tierpane[data-tier="'+t+'"]')) setTier(t); }} catch(e) {{}}
  const firstWithSlip = g => (GR[g] || []).find(t => document.querySelector('#t-' + t + ' .card.slip')) || GR[g][0];     // στα Δελτία ανοίγει η πρώτη κατηγορία που ΕΧΕΙ δελτίο
  barBtns.forEach(b => b.addEventListener('click', () => show(lastIn[b.dataset.g] || (b.dataset.g === 'slips' ? firstWithSlip('slips') : GR[b.dataset.g][0]))));
  chipBtns.forEach(b => b.addEventListener('click', () => show(b.dataset.t)));

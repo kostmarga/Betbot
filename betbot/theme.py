@@ -76,11 +76,17 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .tab{display:none}.tab.on{display:block}
 @media (min-width:900px){.bar{left:50%;right:auto;transform:translateX(-50%);width:520px;bottom:12px;border:1px solid var(--border);border-radius:12px}}
 /* επιλογέας ρίσκου: ενιαίο segmented control */
-.tiersel{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0 6px;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--surface)}
-.tiersel button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border:0;border-right:1px solid var(--border);border-radius:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;text-align:left;box-shadow:none}
-.tiersel button:last-child{border-right:0}
-.tiersel button b{font-size:13.5px;display:flex;align-items:center;gap:6px}.tiersel button span{font-size:11px;color:var(--muted);line-height:1.25}
-.tiersel button[aria-pressed=true]{background:var(--ink);color:var(--plane);box-shadow:none}.tiersel button[aria-pressed=true] span{color:inherit;opacity:.75}
+.tiersel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 12px;border:0;background:transparent;overflow:visible}
+.tiersel button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:13px 11px 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:transform .12s,box-shadow .12s,border-color .12s}
+.tiersel button::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tc,var(--s4));opacity:.9}
+.tiersel button[data-tier=strong]{--tc:var(--s3)}.tiersel button[data-tier=balanced]{--tc:var(--s4)}.tiersel button[data-tier=bold]{--tc:var(--s2)}
+.tiersel button b{font-size:13.5px;display:flex;align-items:center;gap:6px;line-height:1.2}
+.tiersel button span{font-size:11px;color:var(--muted);line-height:1.3}
+.tiersel button em{font-style:normal;font-size:11px;font-weight:600;margin-top:3px;padding:2px 7px;border-radius:999px;background:var(--plane);border:1px solid var(--border);color:var(--ink)}
+.tiersel button:active{transform:scale(.98)}
+.tiersel button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink),0 6px 16px rgba(0,0,0,.12);background:var(--surface)}
+.tiersel button[aria-pressed=true] b{font-weight:800}
+@media (max-width:380px){.tiersel{gap:6px}.tiersel button{padding:12px 8px 9px}.tiersel button b{font-size:12.5px}}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0}.d-strong{background:var(--s3)}.d-balanced{background:var(--s4)}.d-bold{background:var(--s2)}
 /* --- πίνακες --- */
 .tbl{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}

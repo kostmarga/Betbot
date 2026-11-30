@@ -610,6 +610,10 @@ def main(argv=None):
     try:                            # ειδοποίηση push για τα ΝΕΑ δελτία (αν υπάρχει NTFY_TOPIC)
         from betbot import notify as notify_mod
         notify_mod.new_slips(db, cfg, now)
+        notify_mod.value_alerts(db, cfg, now, cands)            # 💎 ευκαιρίες τιμής κοντά στην έναρξη
+        notify_mod.veto_alerts(db, cfg, now, cands)             # ⚠️ «ΜΗΝ το παίξεις» για εκδομένα δελτία
+        from betbot import weekly as weekly_mod
+        notify_mod.weekly_push(db, cfg, now, weekly_mod.build(db, cfg, now))
     except Exception as e:
         log.warning("Ειδοποιήσεις: %s", e)
 

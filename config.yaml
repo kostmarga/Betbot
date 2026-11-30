@@ -312,3 +312,4 @@ value_scan:
   max_p: 0.90
   max_odds: 6.0
   max_per_day: 6
+  alert_min_edge: 0.03   # ειδοποίηση push «💎 ευκαιρία τιμής» (όταν υπάρχει NTFY_TOPIC) για αγώνες που ξεκινούν σε ≤ notify.value_window_h ώρες

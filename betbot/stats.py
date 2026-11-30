@@ -227,7 +227,14 @@ def build(db, cfg, now):
         import logging
         logging.getLogger("betbot").warning("Overall: %s", e)
         overall = None
-    return {"overall": overall, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
+    try:
+        from . import weekly as weekly_mod
+        wk = weekly_mod.build(db, cfg, now)
+    except Exception as e:
+        import logging
+        logging.getLogger("betbot").warning("Weekly: %s", e)
+        wk = None
+    return {"weekly": wk, "overall": overall, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
             "grid": day_grid(slips, tz, today), "legs": leg_stats(slips), "today": today, "n_slips": len(slips), "today_slips": todays, "today_extra": today_extra,
             "calendar": calendar_data(db, db.slips(), tz, {**NAMES, "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "throw_ins": "↔️ Πλάγια", "players": "👤 Παίκτες"}, today),
             "recent": [s for s in sorted(slips, key=lambda s: s["created_at"], reverse=True) if _day(s, tz) < today][:60]}

@@ -81,3 +81,117 @@ def new_slips(db, cfg, now) -> int:
     except Exception as e:                  # οι ειδοποιήσεις ΠΟΤΕ δεν ρίχνουν το τρέξιμο
         log.warning("Ειδοποιήσεις: %s", e)
         return 0
+
+
+# ======================================================================================================================
+# Επιπλέον ειδοποιήσεις (1/12/2026): ευκαιρίες αξίας κοντά στην έναρξη, «ΜΗΝ το παίξεις» για εκδομένα δελτία, εβδομαδιαία αναφορά
+# ======================================================================================================================
+def _topic_enabled(cfg, key):
+    nc = cfg.get("notify") or {}
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    return topic if (topic and nc.get("enabled", False) and nc.get(key, True)) else ""
+
+
+def _post(topic, title, body, tags, priority=3):
+    r = requests.post(os.environ.get("NTFY_URL", "https://ntfy.sh/"), json={"topic": topic, "title": title, "message": body[:3800],
+                      "click": os.environ.get("PAGE_URL") or DEFAULT_URL, "tags": tags, "priority": priority}, timeout=20)
+    return r.status_code < 300
+
+
+def value_alerts(db, cfg, now, cands) -> int:
+    """💎 Όταν η τιμή του Stoiximan είναι ΨΗΛΟΤΕΡΗ από την αναμενόμενη (Pinnacle) κατά ≥ `value_scan.alert_min_edge` σε αγώνα που ξεκινά σε ≤ `notify.value_window_h` ώρες."""
+    topic = _topic_enabled(cfg, "value")
+    if not topic:
+        return 0
+    vc, nc = cfg.get("value_scan") or {}, cfg.get("notify") or {}
+    me, win = float(vc.get("alert_min_edge", 0.03)), float(nc.get("value_window_h", 3))
+    lo, hi, mo = float(vc.get("min_p", 0.2)), float(vc.get("max_p", 0.9)), float(vc.get("max_odds", 6.0))
+    from zoneinfo import ZoneInfo
+    from .util import parse_iso
+    tz = ZoneInfo(cfg["timezone"])
+    found = []
+    for c in cands.get("with_odds", []):
+        pm = c.get("p_market")
+        if not (c.get("q_sharp") and c.get("best_source") == "stoiximan" and c.get("odds") and pm) or c["market"] not in ("1X2", "OU", "BTTS", "ML", "SPREAD", "TOTAL"):
+            continue
+        edge = pm * c["odds"] - 1
+        mins = (parse_iso(c["kickoff"]) - now).total_seconds() / 60
+        if edge < me or not (20 <= mins <= win * 60) or not (lo <= pm <= hi) or c["odds"] > mo:
+            continue
+        key = f"{c['match_id']}|{c['market']}|{c['selection']}|{c.get('line')}"
+        if db.ext_id("valert", key) is None:
+            found.append((edge, c, key))
+    if not found:
+        return 0
+    found.sort(key=lambda x: -x[0])
+    lines = [f"• {parse_iso(c['kickoff']).astimezone(tz).strftime('%H:%M')} {c['home']}–{c['away']}: {c['label']} @{c['odds']:.2f} (+{e * 100:.0f}% πάνω από την αγορά)" for e, c, _ in found[:5]]
+    try:
+        ok = _post(topic, f"BetBot: 💎 {len(found)} ευκαιρία τιμής", "Η τιμή του Stoiximan είναι ψηλότερη από κανονικά (πείραμα, μονά):\n" + "\n".join(lines), ["gem"])
+    except Exception as e:
+        log.warning("Ειδοποιήσεις αξίας: %s", e)
+        return 0
+    if ok:
+        for _, _, key in found:
+            db.set_ext_id("valert", key, iso(now))
+    return len(found) if ok else 0
+
+
+def veto_alerts(db, cfg, now, cands) -> int:
+    """⚠️ Εκδομένο δελτίο της ημέρας που ΔΕΝ περνά πια τους κανόνες (π.χ. βασικός παίκτης εκτός, κίνηση τιμής): «ΜΗΝ το παίξεις όπως είναι»."""
+    topic = _topic_enabled(cfg, "veto")
+    if not topic:
+        return 0
+    from zoneinfo import ZoneInfo
+    from .util import parse_iso
+    tz = ZoneInfo(cfg["timezone"])
+    today = sport_day(now, tz)
+    idx = {(c["match_id"], c["market"], c["selection"], c.get("line")): c for k in ("with_odds", "fair") for c in cands.get(k, [])}
+    out = []
+    for s in db.slips():
+        ln = str(s.get("list_name") or "")
+        if ln.startswith("shadow_") or s["status"] != "open" or slip_day(s, tz) != today:
+            continue
+        tier, cat = split_list_name(ln)
+        for l in s["legs"]:
+            if l.get("result") not in (None, "open") or parse_iso(str(l.get("kickoff"))) <= now:
+                continue
+            c = idx.get((l["match_id"], l["market"], l["selection"], l.get("line")))
+            if c and "slips" in (c.get("blocked") or ()):
+                key = f"{s['slip_id']}|{l['match_id']}|{l['market']}|{l['selection']}"
+                if db.ext_id("vetoalert", key) is None:
+                    out.append((CAT_NAME.get(cat, cat) + ("" if tier == "balanced" else f" · {TIER_NAME[tier]}"), l, "; ".join(c.get("warnings") or [])[:120] or "δεν περνά πια τους κανόνες", key))
+    if not out:
+        return 0
+    body = "\n".join(f"• {n}: {l.get('home', '')}–{l.get('away', '')} — {str(l.get('label') or '')} ({why})" for n, l, why, _ in out[:6])
+    try:
+        ok = _post(topic, "BetBot: ⚠️ ΜΗΝ το παίξεις όπως είναι", body, ["warning"], 4)
+    except Exception as e:
+        log.warning("Ειδοποιήσεις veto: %s", e)
+        return 0
+    if ok:
+        for *_, key in out:
+            db.set_ext_id("vetoalert", key, iso(now))
+    return len(out) if ok else 0
+
+
+def weekly_push(db, cfg, now, w) -> int:
+    """📆 Εβδομαδιαία αναφορά: Κυριακή μετά τις 20:00 (ώρα Ελλάδας), μία φορά ανά εβδομάδα."""
+    topic = _topic_enabled(cfg, "weekly")
+    if not topic or not w or not w.get("slips"):
+        return 0
+    from zoneinfo import ZoneInfo
+    loc = now.astimezone(ZoneInfo(cfg["timezone"]))
+    if loc.weekday() != 6 or loc.hour < 20:
+        return 0
+    key = loc.strftime("%G-W%V")
+    if db.ext_id("weekly", key) is not None:
+        return 0
+    from .weekly import text as weekly_text
+    try:
+        ok = _post(topic, "BetBot: 📆 Η εβδομάδα που πέρασε", weekly_text(w), ["calendar"])
+    except Exception as e:
+        log.warning("Εβδομαδιαία αναφορά: %s", e)
+        return 0
+    if ok:
+        db.set_ext_id("weekly", key, iso(now))
+    return 1 if ok else 0

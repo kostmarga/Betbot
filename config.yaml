@@ -166,7 +166,7 @@ collectors:
 
 notify:
   enabled: true                 # ειδοποίηση push (ntfy.sh) όταν βγαίνει ΝΕΟ δελτίο· χρειάζεται το secret NTFY_TOPIC, αλλιώς δεν στέλνεται τίποτα
-  categories: [recommended, safe, overs]    # ποιες κατηγορίες ειδοποιούν (π.χ. + btts, x10, x30, x100, nba_pts)
+  categories: [morning, recommended, safe, overs]    # ποιες κατηγορίες ειδοποιούν (π.χ. + btts, x10, x30, x100, nba_pts)
   tiers: [strong, balanced, bold]
 
 ui:
@@ -223,6 +223,7 @@ lists:
                 single_min_prob: 0.65}
   safe:        {count: 10, min_odds: 1.12, min_leg_prob: 0.75, min_total: 1.85, max_total: 2.30, min_legs: 2, max_legs: 4,
                 max_basketball_legs: 1}     # Safe ΔΕΛΤΙΟ (ο χρήστης παίζει μόνο δελτία)
+  morning:     {enabled: true, min_leg_prob: 0.75, min_odds: 1.12, max_leg_odds: 1.70, min_total: 1.80, max_total: 4.0, min_legs: 3, max_legs: 4, from_hour: 10, to_hour: 17, require_sharp: true}   # ☀️ Πρωινό: ΜΟΝΟ αγώνες 10:00–17:00 Ελλάδας, ≥3 πολύ σίγουρα σκέλη με Pinnacle· αν δεν υπάρχουν, δεν βγαίνει δελτίο (αίτημα χρήστη 30/11/2026)
   x10:         {min_leg_prob: 0.65, min_total: 9,   max_total: 14,  min_legs: 3, max_legs: 6, max_basketball_legs: 2}
   x30:         {min_leg_prob: 0.66, min_total: 28,  max_total: 45,  min_legs: 4, max_legs: 8}
   x100:        {min_leg_prob: 0.62, min_total: 100, max_total: 250, min_legs: 5, max_legs: 10}

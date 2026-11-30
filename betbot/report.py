@@ -29,12 +29,12 @@ SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(
 E = html.escape
 
 TABS = [
-    ("today", "🎯 Σήμερα"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
+    ("today", "🎯 Σήμερα"), ("morning", "☀️ Πρωινό"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
     ("x100", "🎰 100+"), ("overs", "Over"), ("btts", "BTTS"), ("nba_pts", "🏀 Πόντοι NBA"), ("corners", "🚩 Κόρνερ"), ("cards", "🟨 Κάρτες"),
     ("throw_ins", "↔️ Πλάγια"), ("players", "👤 Παίκτες"), ("combo", "🔀 Συνδυαστικό"),
     ("check", "🔍 Έλεγχος δελτίου"), ("live", "Live αξία"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
 ]
-SLIP_TABS = ("recommended", "safe", "x10", "x30", "x100", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
+SLIP_TABS = ("morning", "recommended", "safe", "x10", "x30", "x100", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
 GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG path, καρτέλες)
     ("today", "Σήμερα", "M3 11l9-8 9 8M5 10v10h14V10", ("today",)),
     ("slips", "Δελτία", "M7 4h10a2 2 0 012 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 012-2zM9 9h6M9 13h6", SLIP_TABS),
@@ -537,7 +537,7 @@ def _alternatives_html(P, lists, plan, cfg, cidx, tctx=None, view=None) -> str:
     in_plan = {it.get("list") for it in (plan or {}).get("items", [])}
     unit = cfg["bankroll"]["unit"]
     blocks = []
-    for lid, key, title in (("safe", "safe", "Safe δελτίο"), ("overs", "overs", "Over δελτίο"),
+    for lid, key, title in (("morning", "morning", "☀️ Πρωινό δελτίο"), ("safe", "safe", "Safe δελτίο"), ("overs", "overs", "Over δελτίο"),
                             ("combo", "combo", "🔀 Συνδυαστικό"), ("fair_corners", "corners", "🚩 Δελτίο κόρνερ"),
                             ("fair_cards", "cards", "🟨 Δελτίο καρτών"), ("fair_throw_ins", "throw_ins", "↔️ Δελτίο πλάγιων"),
                             ("fair_players", "players", "👤 Δελτίο παικτών")):
@@ -622,7 +622,7 @@ def _yesterday_card(st, lid) -> str:
     return head + f"<details><summary>Τελευταίο δελτίο ({sl['day']:%d/%m}): {verdict}</summary>{body}</details></div>"
 
 
-NAMES_HIST = {"recommended": "⭐ Προτεινόμενο", "safe": "Safe", "x10": "🎯 10+", "x30": "🔥 30+", "x100": "🎰 100+",
+NAMES_HIST = {"morning": "☀️ Πρωινό", "recommended": "⭐ Προτεινόμενο", "safe": "Safe", "x10": "🎯 10+", "x30": "🔥 30+", "x100": "🎰 100+",
               "overs": "Over", "btts": "BTTS", "nba_pts": "🏀 Πόντοι NBA", "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "combo": "🔀 Συνδυαστικό", "fair_corners": "🚩 Κόρνερ", "fair_cards": "🟨 Κάρτες",
               "fair_throw_ins": "↔️ Πλάγια", "fair_players": "👤 Παίκτες"}
 
@@ -1502,6 +1502,11 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     {P.slip_block(_rec_view, '⭐ Το δελτίο που προτείνω να παίξεις', br['unit'], lock_note(_rec_view))}
     """
 
+        _mo = view("morning" + sfx, (lists.get("morning") or {}).get("slip"))
+        sec["morning"] = (P.slip_block(_mo, "☀️ Πρωινό δελτίο", br["unit"],
+                                       "<p class='muted'>Μόνο αγώνες που ξεκινούν 10:00–17:00 (ώρα Ελλάδας), με τουλάχιστον 3 πολύ σίγουρα σκέλη (≥75%, επιβεβαιωμένα από Pinnacle). "
+                                       "Αν δεν υπάρχουν αρκετά τέτοια σκέλη, δεν βγαίνει δελτίο. Για όποιον θέλει να παίξει νωρίς.</p>" + lock_note(_mo))
+                          if _mo else "<div class='card'><h3>☀️ Πρωινό δελτίο</h3><p class='muted'>Σήμερα δεν υπάρχουν αρκετά πολύ σίγουρα σκέλη στους αγώνες 10:00–17:00· δεν δίνουμε δελτίο.</p></div>")
         sl_safe = view("safe" + sfx, lists["safe"].get("slip"))
         sec["safe"] = (P.slip_block(sl_safe, "Safe δελτίο", br["unit"],
                                     "<p class='muted'>Οι πιο πιθανές επιλογές της ημέρας σε ΕΝΑ δελτίο (χαμηλές αποδόσεις, υψηλή πιθανότητα ανά επιλογή).</p>" + lock_note(sl_safe))

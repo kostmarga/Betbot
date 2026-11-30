@@ -76,17 +76,20 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .tab{display:none}.tab.on{display:block}
 @media (min-width:900px){.bar{left:50%;right:auto;transform:translateX(-50%);width:520px;bottom:12px;border:1px solid var(--border);border-radius:12px}}
 /* επιλογέας ρίσκου: ενιαίο segmented control */
-.tiersel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 12px;border:0;background:transparent;overflow:visible}
-.tiersel button{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:13px 11px 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:transform .12s,box-shadow .12s,border-color .12s}
-.tiersel button::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tc,var(--s4));opacity:.9}
-.tiersel button[data-tier=strong]{--tc:var(--s3)}.tiersel button[data-tier=balanced]{--tc:var(--s4)}.tiersel button[data-tier=bold]{--tc:var(--s2)}
-.tiersel button b{font-size:13.5px;display:flex;align-items:center;gap:6px;line-height:1.2}
-.tiersel button span{font-size:11px;color:var(--muted);line-height:1.3}
-.tiersel button em{font-style:normal;font-size:11px;font-weight:600;margin-top:3px;padding:2px 7px;border-radius:999px;background:var(--plane);border:1px solid var(--border);color:var(--ink)}
-.tiersel button:active{transform:scale(.98)}
-.tiersel button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink),0 6px 16px rgba(0,0,0,.12);background:var(--surface)}
-.tiersel button[aria-pressed=true] b{font-weight:800}
-@media (max-width:380px){.tiersel{gap:6px}.tiersel button{padding:12px 8px 9px}.tiersel button b{font-size:12.5px}}
+.cathead{margin:6px 2px 10px}.cathead b{display:block;font-size:17px;letter-spacing:-.01em}.cathead span{display:block;font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:2px}
+.tiersel{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 0 14px;padding:4px;border:1px solid var(--border);border-radius:18px;background:var(--plane);overflow:visible}
+.tiersel button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px 10px;border:0;border-radius:14px;background:transparent;color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
+.tiersel button .dot{position:absolute;top:8px;right:9px;width:7px;height:7px}
+.tiersel button strong{font-size:15px;font-weight:700;line-height:1.1}
+.tiersel button small{font-size:10.5px;color:var(--muted);line-height:1.1;margin-bottom:5px}
+.tiersel button .rule{font-size:11px;font-weight:600;line-height:1.25;padding:2px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--ink)}
+.tiersel button em{font-style:normal;font-size:11px;color:var(--muted);line-height:1.3;margin-top:3px}
+.tiersel button em .tc{color:var(--ink);font-size:13px}.tiersel button em .rw{color:var(--pos,#16a34a)}.tiersel button em .rl{color:var(--neg,#dc2626)}
+.tiersel button em .muted,.tiersel button em .tc0{font-size:11px}
+.tiersel button:active{transform:scale(.97)}
+.tiersel button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.12);outline:2px solid var(--ink);outline-offset:-2px}
+.tiersel button[aria-pressed=true] strong{font-weight:800}
+@media (max-width:380px){.tiersel button strong{font-size:13.5px}.tiersel button .rule{font-size:10px;padding:2px 6px}}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0}.d-strong{background:var(--s3)}.d-balanced{background:var(--s4)}.d-bold{background:var(--s2)}
 /* --- πίνακες --- */
 .tbl{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}

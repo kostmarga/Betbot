@@ -1808,14 +1808,23 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             _rows = {r["tier"]: r for r in (paper or {}).get("rows", []) if r["cat"] == _cat}
             pm = dict(panes)
 
+            def _short_rule(t):
+                parts = [x for x in (tier_rule(cfg, t, tid) or "").split(" · ") if not x.startswith("ποντάρισμα")]
+                return " · ".join(x.replace("σκέλη ", "").replace("απόδοση ", "") for x in parts)
+
             def _btn(t, n, d):
                 nslip = pm[t].count('class="card slip"')
-                today = (f"{nslip} δελτίο σήμερα" if nslip == 1 else f"{nslip} δελτία σήμερα") if nslip else "κανένα σήμερα"
+                today = (f"<b class='tc'>{nslip}</b> σήμερα" if nslip else "<span class='tc0'>—</span> σήμερα")
                 r = _rows.get(t)
-                rec = f"✅{r['won']} ❌{r['lost']}" if r and (r["won"] or r["lost"]) else "—"
-                return (f"<button data-tier='{t}' aria-pressed='{str(t == dflt).lower()}'><b><i class='dot d-{t}'></i>{E(n)}</b>"
-                        f"<span>{E(tier_rule(cfg, t, tid) or d)}</span><em>{today} · {rec}</em></button>")
-            bar = ("<div class='tiersel' role='group' aria-label='Επίπεδο ρίσκου'>" + "".join(_btn(t, n, d) for t, n, d in TIER_META if t in pm) + "</div>")
+                rec = f"<span class='rw'>✅{r['won']}</span> <span class='rl'>❌{r['lost']}</span>" if r and (r["won"] or r["lost"]) else "<span class='muted'>χωρίς ιστορικό</span>"
+                first, _, rest = n.partition(" ")
+                return (f"<button data-tier='{t}' aria-pressed='{str(t == dflt).lower()}'><i class='dot d-{t}'></i>"
+                        f"<strong>{E(first)}</strong><small>{E(rest)}</small><span class='rule'>{E(_short_rule(t) or d)}</span>"
+                        f"<em>{today}</em><em class='rec'>{rec}</em></button>")
+            _desc = CAT_DESC.get(tid, "")
+            from .paper import CAT_NAME as _CN
+            head = (f"<div class='cathead'><b>{E(_CN.get(_cat, tid))}</b><span>{E(_desc)}</span></div>") if _desc else ""
+            bar = head + ("<div class='tiersel' role='group' aria-label='Επίπεδο ρίσκου'>" + "".join(_btn(t, n, d) for t, n, d in TIER_META if t in pm) + "</div>")
             sec[tid] = bar + "".join(f"<div class='tierpane' data-tier='{t}'{'' if t == dflt else ' hidden'}>{h}</div>" for t, h in panes)
     for tid, h in ydays.items():       # «Χθες» κάτω από το σημερινό δελτίο, εκτός των επιπέδων ρίσκου
         sec[tid] = sec[tid] + h

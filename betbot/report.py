@@ -1810,7 +1810,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
 
             def _btn(t, n, d):
                 nslip = pm[t].count('class="card slip"')
-                today = f"{nslip} δελτίο{'' if nslip == 1 else 'α'} σήμερα" if nslip else "κανένα σήμερα"
+                today = (f"{nslip} δελτίο σήμερα" if nslip == 1 else f"{nslip} δελτία σήμερα") if nslip else "κανένα σήμερα"
                 r = _rows.get(t)
                 rec = f"✅{r['won']} ❌{r['lost']}" if r and (r["won"] or r["lost"]) else "—"
                 return (f"<button data-tier='{t}' aria-pressed='{str(t == dflt).lower()}'><b><i class='dot d-{t}'></i>{E(n)}</b>"

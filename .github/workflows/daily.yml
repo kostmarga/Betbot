@@ -104,3 +104,11 @@ jobs:
           git add -f data/betbot.sqlite
           git commit -q -m "Βάση $(date -u +%Y-%m-%dT%H:%M)Z"
           git push -f origin data-tmp:data
+      - name: Ειδοποίηση αποτυχίας (ntfy, προαιρετικό)
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            curl -s -m 20 -H "Title: BetBot: αποτυχία εκτέλεσης" -H "Tags: rotating_light" -H "Priority: 4" -d "Το daily workflow απέτυχε. Έλεγξε τα logs στο GitHub Actions." "https://ntfy.sh/$NTFY_TOPIC" >/dev/null || true
+          fi

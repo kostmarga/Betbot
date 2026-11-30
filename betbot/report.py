@@ -718,6 +718,67 @@ def _day_summary_html(today_slips, cidx, tctx) -> str:
     return f"<div class='daysum' id='daysum'><div class='line'>{line}</div><div class='chips'>{''.join(chips)}</div></div>"
 
 
+DASH_JS = r"""
+(function(){
+  var d=document.getElementById('dash'); if(!d) return;
+  var IC={won:'✅',lost:'❌',live:'⚽',wait:'🏁',pending:'⏳'};
+  var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  function nxt(){var a=[];try{a=JSON.parse(d.getAttribute('data-next')||'[]');}catch(e){} var now=Date.now(),b=null;
+    a.forEach(function(x){var t=new Date(x.ko).getTime(); if(t>now&&(!b||t<b.t))b={t:t,x:x};});
+    var el=document.getElementById('dash-next'); if(!el)return;
+    if(!b){el.innerHTML='Κανένας άλλος αγώνας των δελτίων δεν περιμένει να ξεκινήσει.';return;}
+    var m=Math.round((b.t-now)/60000), when=m<60?('σε '+m+' λεπτά'):('σε '+Math.floor(m/60)+'ω '+(m%60)+'λ');
+    el.innerHTML='⏱ Επόμενος αγώνας: <b>'+esc(b.x.t)+'</b> <span class="muted">· '+esc(b.x.c)+' · '+new Date(b.t).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})+' ('+when+')</span>';}
+  function sync(){var chips=document.querySelectorAll('#daysum .chip'); if(!chips.length)return; var cnt={won:0,lost:0,live:0,wait:0,pending:0};
+    Array.prototype.forEach.call(chips,function(c){var m=(c.className.match(/b-(\w+)/)||[])[1]; if(m&&cnt[m]!=null)cnt[m]++; var id=c.getAttribute('data-chip'), r=d.querySelector('[data-chip-row="'+id+'"]'); if(r&&m){r.className='drow s-'+m; var ic=r.querySelector('.dic'); if(ic)ic.textContent=IC[m]||'';}});
+    var set=function(k,v){var e=document.getElementById('dt-'+k); if(e)e.textContent=v;}; set('won',cnt.won); set('lost',cnt.lost); set('live',cnt.live); set('pending',cnt.pending+cnt.wait);}
+  d.addEventListener('click',function(e){var r=e.target.closest('[data-go]'); if(!r)return; var g=document.querySelector('.bar button[data-g=slips]'); if(g)g.click(); var c=document.querySelector('#cn-slips button[data-t="'+r.getAttribute('data-go')+'"]'); if(c)c.click();});
+  var ds=document.getElementById('daysum'); if(ds&&window.MutationObserver){new MutationObserver(sync).observe(ds,{subtree:true,attributes:true,childList:true,characterData:true});}
+  sync(); nxt(); setInterval(nxt,60000);
+})();
+"""
+
+
+def _today_dashboard(today_slips, cidx, tctx, loc, n_matches, cfg) -> str:
+    """Η αρχική σε μία ματιά: πόσα δελτία πέρασαν/έπεσαν/παίζονται, ο επόμενος αγώνας και τα σημερινά δελτία χωρισμένα σε «☀️ Πρωινά» και «Υπόλοιπης ημέρας»
+    (ένα πάτημα ανοίγει την κατηγορία). Οι αριθμοί συγχρονίζονται ζωντανά με τη γραμμή #daysum που ενημερώνει το live JS."""
+    from .stats import LISTS, NAMES, TAB_LIST
+    inv = {v: k for k, v in TAB_LIST.items()}
+    now = tctx["now"]
+    cnt = {"won": 0, "lost": 0, "live": 0, "wait": 0, "pending": 0}
+    grp_m, grp_r, kos = [], [], []
+    for lid in LISTS:
+        fz = today_slips.get(lid)
+        if not fz:
+            continue
+        legs = _enrich(fz["legs"], cidx, fair=lid.startswith("fair_"), tctx=tctx)
+        states = [leg_state(l, now)[0] for l in legs]
+        code, _ = verdict(states)
+        cnt[code] = cnt.get(code, 0) + 1
+        nw = sum(1 for c in states if c in ("won", "void"))
+        for l, c in zip(legs, states):
+            if c == "pending" and (l.get("ko") or l.get("kickoff")):
+                kos.append({"ko": l.get("ko") or l.get("kickoff"), "t": f"{l.get('home', '')} – {l.get('away', '')}", "c": NAMES.get(lid, lid)})
+        odds = "" if lid.startswith("fair_") else f" · απόδοση {fz['total_odds']:.2f}"
+        row = (f"<button type='button' class='drow s-{code}' data-chip-row='{lid}' data-go='{inv.get(lid, lid)}'>"
+               f"<span class='dic'>{VERDICT_IC[code]}</span><span class='dmain'><b>{E(NAMES.get(lid, lid))}</b>"
+               f"<small>{nw}/{len(legs)} σκέλη ✅{odds}</small></span><span class='dp'>{fmt_p(fz['model_prob'])}</span><span class='dgo'>›</span></button>")
+        (grp_m if lid == "morning" else grp_r).append(row)
+    tile = lambda key, ic, lab, cls="": f"<div class='dtile {cls}'><div class='dn' id='dt-{key}'>{cnt.get(key, 0) + (cnt.get('wait', 0) if key == 'pending' else 0)}</div><div class='dl'>{ic} {lab}</div></div>"
+    body = ""
+    if grp_m:
+        body += "<div class='dgrp'>☀️ Πρωινά</div>" + "".join(grp_m)
+    if grp_r:
+        body += "<div class='dgrp'>Υπόλοιπης ημέρας</div>" + "".join(grp_r)
+    if not body:
+        body = "<p class='muted' style='margin:8px 2px'>Δεν έχει βγει ακόμα δελτίο σήμερα.</p>"
+    import json as _json
+    nxt = _json.dumps(sorted(kos, key=lambda x: x["ko"])[:12], ensure_ascii=False)
+    return (f"<section class='dash' id='dash' data-next='{E(nxt)}'><div class='dtiles'>" + tile("won", "✅", "πέρασαν", "ok") + tile("lost", "❌", "έπεσαν", "ko")
+            + tile("live", "⚽", "παίζονται") + tile("pending", "⏳", "περιμένουν") + "</div>"
+            "<div class='dnext' id='dash-next'></div>" + body + "</section><script>" + DASH_JS + "</script>")
+
+
 def _goals_card(g) -> str:
     if not g:
         return ""
@@ -1762,7 +1823,8 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     _early = (not cfg.get("_demo")) and 6 <= now.astimezone(ZoneInfo(cfg["timezone"])).hour < int((cfg.get("slip") or {}).get("main_from_hour", 9))
     _banner = ("<div class='card'><p>⏳ <b>Πρωινή φάση:</b> τώρα βγαίνουν μόνο τα ☀️ πρωινά δελτία. Τα υπόλοιπα της ημέρας (Προτεινόμενο, Safe, Over κ.λπ.) βγαίνουν "
                f"από τις {int((cfg.get('slip') or {}).get('main_from_hour', 9)):02d}:00, με πιο φρέσκες αποδόσεις.</p></div>") if _early else ""
-    sec["today"] = (_banner + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
+    _dash = _today_dashboard(today_slips, cidx, tctx, loc, n_matches, cfg)
+    sec["today"] = (_banner + _dash + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
                     + _lottery_html(P, lists, cfg, cidx, tctx, view))
     from .stats import TAB_LIST
     ydays = {tid: _yesterday_card(st, lname) for tid, lname in TAB_LIST.items() if tid in sec}

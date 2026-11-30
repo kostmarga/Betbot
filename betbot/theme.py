@@ -90,6 +90,18 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .tiersel button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.12);outline:2px solid var(--ink);outline-offset:-2px}
 .tiersel button[aria-pressed=true] strong{font-weight:800}
 @media (max-width:380px){.tiersel button strong{font-size:13.5px}.tiersel button .rule{font-size:10px;padding:2px 6px}}
+.dash{margin:4px 0 14px}.dtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dtile{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px 6px 10px;text-align:center}
+.dtile .dn{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1}.dtile .dl{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.2}
+.dtile.ok .dn{color:var(--pos,#16a34a)}.dtile.ko .dn{color:var(--neg,#dc2626)}
+.dnext{margin:10px 2px 4px;font-size:13px;line-height:1.4}
+.dgrp{margin:14px 2px 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.drow{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:12px 14px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:14px;font:inherit;text-align:left;cursor:pointer}
+.drow.s-won{border-left-color:var(--pos,#16a34a)}.drow.s-lost{border-left-color:var(--neg,#dc2626)}.drow.s-live{border-left-color:#f59e0b}
+.drow .dic{font-size:20px;line-height:1}.drow .dmain{flex:1;min-width:0}.drow .dmain b{display:block;font-size:15px}.drow .dmain small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.drow .dp{font-weight:700;font-size:14px;white-space:nowrap}.drow .dgo{color:var(--muted);font-size:22px;line-height:1}
+.drow:active{transform:scale(.99)}
+@media (max-width:380px){.dtile .dn{font-size:22px}.dtile .dl{font-size:10px}}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0}.d-strong{background:var(--s3)}.d-balanced{background:var(--s4)}.d-bold{background:var(--s2)}
 /* --- πίνακες --- */
 .tbl{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}

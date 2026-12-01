@@ -2,15 +2,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BetBot Δελτίο</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BetBot">
-<meta name="generated" content="2026-12-01T11:30:53Z"><style>
-:root{--plane:#f4f5f7;--surface:#ffffff;--ink:#101418;--ink2:#4a5361;--muted:#8a93a1;--grid:#e6e8ec;--border:#dfe3e8;
+<meta name="generated" content="2026-12-01T11:38:38Z"><style>
+:root{--plane:#f4f5f7;--surface:#ffffff;--ink:#101418;--ink2:#4a5361;--muted:#6b7480;--grid:#e6e8ec;--border:#dfe3e8;
 --accent:#0b7a5a;--accent-ink:#ffffff;--accent-soft:#e1f2ec;--s1:#2a78d6;--s2:#d9541f;--s3:#12a67a;--s4:#c98500;--s5:#d9548a;--s6:#0b8f4d;--s7:#6250d6;--s8:#e04848;
---good:#0b7a5a;--goodtxt:#0b7a5a;--bad:#c7372f;--warn:#d89a14;--chip:#eef0f3;--hero1:#101418;--hero2:#101418;--r:10px;
+--good:#0b7a5a;--goodtxt:#0b7a5a;--bad:#c7372f;--warn:#d89a14;--chip:#eef0f3;--hero1:#101418;--hero2:#101418;--r:14px;--r-sm:10px;--r-lg:18px;--pos:var(--good);--neg:var(--bad);--sh1:0 1px 2px rgba(16,20,24,.05);--sh2:0 8px 22px rgba(16,20,24,.10);
 --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--plane:#0c0f13;--surface:#141920;--ink:#e7eaef;--ink2:#a9b1be;--muted:#737c8a;
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--plane:#0c0f13;--surface:#141920;--ink:#e7eaef;--ink2:#a9b1be;--muted:#8b94a2;--sh1:0 1px 2px rgba(0,0,0,.4);--sh2:0 8px 24px rgba(0,0,0,.45);
 --grid:#222932;--border:#262d37;--accent:#2fb585;--accent-ink:#04281c;--accent-soft:#12342a;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;
 --s6:#199e70;--s7:#9085e9;--s8:#e66767;--good:#2fb585;--goodtxt:#2fb585;--bad:#ef5b52;--chip:#1b212a;--hero1:#141920;--hero2:#141920}}
-:root[data-theme=dark]{--plane:#0c0f13;--surface:#141920;--ink:#e7eaef;--ink2:#a9b1be;--muted:#737c8a;--grid:#222932;--border:#262d37;
+:root[data-theme=dark]{--plane:#0c0f13;--surface:#141920;--ink:#e7eaef;--ink2:#a9b1be;--muted:#8b94a2;--sh1:0 1px 2px rgba(0,0,0,.4);--sh2:0 8px 24px rgba(0,0,0,.45);--grid:#222932;--border:#262d37;
 --accent:#2fb585;--accent-ink:#04281c;--accent-soft:#12342a;--goodtxt:#2fb585;--good:#2fb585;--bad:#ef5b52;--chip:#1b212a;--hero1:#141920;--hero2:#141920}
 [hidden]{display:none!important}*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,system-ui,sans-serif;
@@ -62,7 +62,7 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .tiersel button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px 10px;border:0;border-radius:14px;background:transparent;color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:background .15s,box-shadow .15s,transform .1s}
 .tiersel button .dot{position:absolute;top:8px;right:9px;width:7px;height:7px}
 .tiersel button strong{font-size:15px;font-weight:700;line-height:1.1}
-.tiersel button small{font-size:10.5px;color:var(--muted);line-height:1.1;margin-bottom:5px}
+.tiersel button small{font-size:11px;color:var(--muted);line-height:1.1;margin-bottom:5px}
 .tiersel button .rule{font-size:11px;font-weight:600;line-height:1.25;padding:2px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--ink)}
 .tiersel button em{font-style:normal;font-size:11px;color:var(--muted);line-height:1.3;margin-top:3px}
 .tiersel button em .tc{color:var(--ink);font-size:13px}.tiersel button em .rw{color:var(--pos,#16a34a)}.tiersel button em .rl{color:var(--neg,#dc2626)}
@@ -78,7 +78,7 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .dnext{margin:10px 2px 4px;font-size:13px;line-height:1.4}
 .dgrp{margin:14px 2px 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .drow{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:12px 14px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:14px;font:inherit;text-align:left;cursor:pointer}
-.drow.s-won{border-left-color:var(--pos,#16a34a)}.drow.s-lost{border-left-color:var(--neg,#dc2626)}.drow.s-live{border-left-color:#f59e0b}
+.drow.s-won{border-left-color:var(--pos,#16a34a)}.drow.s-lost{border-left-color:var(--neg,#dc2626)}.drow.s-live{border-left-color:var(--warn)}
 .drow .dic{font-size:20px;line-height:1}.drow .dmain{flex:1;min-width:0}.drow .dmain b{display:block;font-size:15px}.drow .dmain small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .drow .dp{font-weight:700;font-size:14px;white-space:nowrap}.drow .dgo{color:var(--muted);font-size:22px;line-height:1}
 .drow:active{transform:scale(.99)}
@@ -87,8 +87,8 @@ details.card>summary{font-weight:650;color:var(--ink)}
 table.picks.v2 thead{display:none}table.picks.v2,table.picks.v2 tbody{display:block}
 table.picks.v2 tr{display:grid;grid-template-columns:44px 1fr auto;grid-template-areas:"t m o" "t p q";gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--grid);align-items:start;background:none;margin:0}
 table.picks.v2 td{border:0;padding:0;text-align:left}
-table.picks.v2 td.t{grid-area:t;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted);text-align:center;line-height:1.15}
-table.picks.v2 td.t .tk{font-size:24px;line-height:1}table.picks.v2 td.t .scr{font-size:10.5px}
+table.picks.v2 td.t{grid-area:t;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);text-align:center;line-height:1.15}
+table.picks.v2 td.t .tk{font-size:24px;line-height:1}table.picks.v2 td.t .scr{font-size:11px}
 table.picks.v2 td.m{grid-area:m;margin:0}table.picks.v2 td.p{grid-area:p;min-width:0}
 table.picks.v2 td.o{grid-area:o;text-align:right}table.picks.v2 td.o b{font-size:21px;font-family:var(--mono)}table.picks.v2 td.o .minp{display:none}
 table.picks.v2 td.q{grid-area:q;text-align:right;align-self:end}table.picks.v2 td.q b{font-size:13px;font-family:var(--mono)}
@@ -101,7 +101,7 @@ table.picks.v2 td.v{display:none}table.picks.v2 td[data-l]::before{display:none}
 .sel b{font-weight:700}
 table.picks.v2 td.p details{margin-top:6px}table.picks.v2 td.p summary{font-size:12px;color:var(--muted);cursor:pointer}
 .pbar{height:5px;border-radius:99px;background:var(--grid);margin-top:4px;overflow:hidden;width:64px;margin-left:auto}
-.pbar i{display:block;height:100%;border-radius:99px;background:var(--muted)}.pbar.hi i{background:var(--pos,#16a34a)}.pbar.mid i{background:#f59e0b}.pbar.lo i{background:var(--neg,#dc2626)}
+.pbar i{display:block;height:100%;border-radius:99px;background:var(--muted)}.pbar.hi i{background:var(--pos,#16a34a)}.pbar.mid i{background:var(--warn)}.pbar.lo i{background:var(--neg,#dc2626)}
 .slip-odds .minp{display:none}
 .find{margin-top:8px}.findbtn{font-size:11px;padding:2px 8px}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:0}.d-strong{background:var(--s3)}.d-balanced{background:var(--s4)}.d-bold{background:var(--s2)}
@@ -132,7 +132,7 @@ table.picks td.o b,table.picks td.q b{font-family:var(--mono)}
  table.picks td.t{grid-area:t}table.picks td.m{grid-area:m;font-size:15.5px;margin-top:2px}table.picks td.p{grid-area:p}
  table.picks td.o{grid-area:o;text-align:right;align-self:start}table.picks td.o b{font-size:19px}
  table.picks td.q{grid-area:q;margin-top:5px}table.picks td.v{grid-area:v;margin-top:5px}
- table.picks td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+ table.picks td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
  .chart{height:220px}
 }
 /* --- σημάδια κατάστασης --- */
@@ -157,12 +157,12 @@ div.tk .sc{font-family:var(--mono)}
 .slip{padding:0;overflow:hidden}
 .slip-top{padding:14px 14px 4px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .slip .eyebrow{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
-.slip-odds{text-align:right}.slip-odds small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.slip-odds{text-align:right}.slip-odds small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
 .slip-odds b{font-family:var(--mono);font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}
 .slip-body{padding:0 14px}.slip-body .muted{margin:4px 0}
 .slip-stub{border-top:1px dashed var(--border);margin-top:6px;padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--chip)}
 .slip-stub:before,.slip-stub:after{display:none}
-.slip-stub small{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.slip-stub b{font-family:var(--mono);font-size:17px}
+.slip-stub small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.slip-stub b{font-family:var(--mono);font-size:17px}
 .find{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.findbtn{font:inherit;font-size:11.5px;padding:3px 9px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;cursor:pointer}.findbtn:active{opacity:.7}
 .slip-copy{padding:8px 14px;background:var(--chip);text-align:right}.copybtn{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card,transparent);color:inherit;cursor:pointer}.copybtn:active{opacity:.7}
 .slip-more{padding:0 14px 12px;background:var(--chip)}.slip-more summary{padding:2px 0 6px}
@@ -196,8 +196,21 @@ div.tk .sc{font-family:var(--mono)}
 
 .verdict{font-size:12.5px;margin-top:6px;padding:6px 9px;border-radius:8px;background:var(--chip);line-height:1.4}
 .verdict.ok{background:var(--accent-soft)}.verdict.ko{background:color-mix(in srgb,var(--warn) 22%,transparent)}.verdict.mid{background:color-mix(in srgb,var(--warn) 14%,transparent)}
+
+/* ===== Ενιαίο στυλ (1/12/2026): ίδιες ακτίνες, σκιές, ελάχιστα μεγέθη αφής, focus, ομαλή αλλαγή καρτέλας ===== */
+.card,.hero,.dtile,.drow{box-shadow:var(--sh1)}
+button,.pill,a.pill,summary{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--s1);outline-offset:2px;border-radius:8px}
+.chipnav{scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 90%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 90%,transparent 100%);padding-right:36px}
+.chipnav button{min-height:40px;border-radius:var(--r-sm);padding:8px 14px;scroll-snap-align:start}
+.bar button{min-height:48px}
+.copybtn,.findbtn,.lgchip{min-height:36px}
+h3{font-size:16px}
+.tab.on{animation:tabin .2s ease-out}
+@keyframes tabin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
-<header class="appbar"><div class="logo">B</div><div class="t"><b>BetBot</b><span>Τρι 01/12 · ενημέρωση 13:30</span></div>
+<header class="appbar"><div class="logo">B</div><div class="t"><b>BetBot</b><span>Τρι 01/12 · ενημέρωση 13:38</span></div>
 <a class="pill live" href="live.html"><i></i>Live</a></header>
 <div id="stale" class="banner" hidden></div>
 

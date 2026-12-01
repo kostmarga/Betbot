@@ -216,6 +216,10 @@ div.tk .sc{font-family:var(--mono)}
 .verdict{font-size:12.5px;margin-top:6px;padding:6px 9px;border-radius:8px;background:var(--chip);line-height:1.4}
 .verdict.ok{background:var(--accent-soft)}.verdict.ko{background:color-mix(in srgb,var(--warn) 22%,transparent)}.verdict.mid{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 
+/* crest με λογότυπο ESPN */
+.crest{position:relative;overflow:hidden}
+.crest.has{background:#fff;box-shadow:inset 0 0 0 1px var(--border)}
+.crest img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:contain;background:#fff;border-radius:50%}
 /* ===== Ενιαίο στυλ (1/12/2026): ίδιες ακτίνες, σκιές, ελάχιστα μεγέθη αφής, focus, ομαλή αλλαγή καρτέλας ===== */
 .card,.hero,.dtile,.drow{box-shadow:var(--sh1)}
 button,.pill,a.pill,summary{-webkit-tap-highlight-color:transparent}

@@ -253,6 +253,8 @@ email:
 
 # Ψευδώνυμα ονομάτων ομάδων (όταν οι πηγές γράφουν διαφορετικά το ίδιο όνομα)
 team_aliases:
+  la lakers: los angeles lakers
+  la clippers: la clippers
   man united: manchester united
   man utd: manchester united
   man city: manchester city

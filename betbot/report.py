@@ -117,12 +117,19 @@ def _badges(form):
                    f'{f["gf"]}-{f["ga"]}">{f["r"]}</span>' for f in reversed(form[:6])) or "—"
 
 
+_CRESTS = {"t": {}, "al": {}}
+
+
 def _crest(name) -> str:
-    """Μονόγραμμα ομάδας σε χρωματιστό κύκλο (χωρίς εξωτερικές εικόνες): ίδιο χρώμα για την ίδια ομάδα."""
+    """Σήμα ομάδας: αληθινό λογότυπο από το ESPN όταν υπάρχει (docs/crests.json), αλλιώς μονόγραμμα σε χρωματιστό κύκλο.
+    Το μονόγραμμα μένει πάντα από κάτω, οπότε αν η εικόνα δεν φορτώσει (offline) φαίνεται αυτό."""
     import zlib
+    from . import crests as _c
     w = [x for x in re.split(r"[^A-Za-zΑ-Ωα-ωά-ώ0-9]+", str(name or "")) if x]
     ini = ((w[0][0] + (w[1][0] if len(w) > 1 else (w[0][1] if len(w[0]) > 1 else ""))) if w else "?").upper()
-    return f"<span class='crest' style='--h:{zlib.crc32(str(name).encode('utf-8')) % 360}'>{E(ini)}</span>"
+    url = _c.find(_CRESTS["t"], name, _CRESTS["al"])
+    img = f"<img src='{E(url)}' alt='' loading='lazy' decoding='async' referrerpolicy='no-referrer' onerror='this.remove()'>" if url else ""
+    return f"<span class='crest{' has' if url else ''}' style='--h:{zlib.crc32(str(name).encode('utf-8')) % 360}'>{E(ini)}{img}</span>"
 
 
 class Page:
@@ -1684,6 +1691,9 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
 
 
 def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, plan=None, goals=None, st=None, cidx=None, paper=None, tier_lists=None, inplay=None, health=None) -> str:
+    from . import crests as _cr
+    _CRESTS["t"] = _cr.load(os.path.join(cfg["reports_dir"], "crests.json")) or _cr.load("docs/crests.json")
+    _CRESTS["al"] = cfg.get("team_aliases") or {}
     P = Page(cfg)
     P.now = now
     tctx = {"scores": (st or {}).get("scores") or {}, "lgmap": {lg["id"]: lg.get("espn") for lg in cfg["leagues"]}, "now": now}

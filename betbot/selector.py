@@ -699,7 +699,9 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
         _tz = ZoneInfo(cfg["timezone"])
         fh, th = int(mc.get("from_hour", 10)), int(mc.get("to_hour", 17))
         inwin = lambda c: fh <= parse_iso(c["kickoff"]).astimezone(_tz).hour < th
-        mpool = [c for c in ok if not_blocked(c, "recommended") and not_blocked(c, "safe") and c["p"] >= mc["min_leg_prob"]
+        _mk = set(mc.get("markets") or [])                  # προαιρετικά: μόνο αυτές οι αγορές (π.χ. ["OU", "TOTAL"] για πρωινό Over)
+        _weak_ok = bool(mc.get("ignore_weak", False))        # πειραματικά (σκιώδη) πρωινά: δεν αποκλείουμε «αδύναμες» αγορές, για να τις μετρήσουμε
+        mpool = [c for c in ok if (_weak_ok or (not_blocked(c, "recommended") and not_blocked(c, "safe"))) and (not _mk or c["market"] in _mk) and c["p"] >= mc["min_leg_prob"]
                  and mc.get("min_odds", 1.1) <= c["odds"] <= mc.get("max_leg_odds", 1.7) and (c.get("q_sharp") or not mc.get("require_sharp", True)) and inwin(c)]
         out["morning"] = {"slip": build_slip(mpool, mc["min_total"], mc["max_total"], mc["min_legs"], mc["max_legs"], cfg,
                                               max_basket=mc.get("max_basketball_legs", 99), objective=mc.get("objective", "p"))}

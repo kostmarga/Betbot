@@ -1671,6 +1671,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
 
     def tab_sections(lists, sfx=""):
         sec = {}
+        pd = (lambda *a, **k: "") if sfx else _picks_details       # οι πίνακες «όλες οι επιλογές (αναφορά)» μόνο μία φορά (στο κύριο επίπεδο), όχι 3 φορές
         # ⭐ Προτεινόμενο
         rec = lists["recommended"]
         _rec_view = view("recommended" + sfx, rec["slip"])
@@ -1701,7 +1702,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
         sl_safe = view("safe" + sfx, lists["safe"].get("slip"))
         sec["safe"] = (P.slip_block(sl_safe, "Safe δελτίο", br["unit"],
                                     "<p class='muted'>Οι πιο πιθανές επιλογές της ημέρας σε ΕΝΑ δελτίο (χαμηλές αποδόσεις, υψηλή πιθανότητα ανά επιλογή).</p>" + lock_note(sl_safe))
-                       + _picks_details(P, lists["safe"]["picks"], "Όλες οι σίγουρες επιλογές (αναφορά)"))
+                       + pd(P, lists["safe"]["picks"], "Όλες οι σίγουρες επιλογές (αναφορά)"))
         _v = view("x10" + sfx, lists["x10"]["slip"])
         sec["x10"] = P.slip_block(_v, f"🎯 Δελτίο {L['x10']['min_total']:.0f}+", br["lottery_stake"], _lot_note(lists["x10"]["slip"]) + lock_note(_v))
         _v = view("x30" + sfx, lists["x30"]["slip"])
@@ -1711,19 +1712,19 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
         ov = lists["overs"]
         _ov = view("overs" + sfx, ov["slip"])
         sec["overs"] = (P.slip_block(_ov, "Over δελτίο (γκολ)", br["unit"], lock_note(_ov))
-                        + _picks_details(P, ov["picks"], "Όλες οι επιλογές γκολ (αναφορά)"))
+                        + pd(P, ov["picks"], "Όλες οι επιλογές γκολ (αναφορά)"))
         bt = lists.get("btts") or {"slip": None, "picks": []}
         _bt = view("btts" + sfx, bt["slip"])
         sec["btts"] = (P.slip_block(_bt, "BTTS δελτίο (και οι δύο σκοράρουν)", br["unit"],
                                     "<p class='muted'>Επιλογές «και οι δύο ομάδες σκοράρουν» (ή όχι), με πιθανότητα από την αγορά (Pinnacle όπου υπάρχει). "
                                     "Νέα κατηγορία χωρίς backtest· παρακολουθείται ως εικονικό ταμείο.</p>" + lock_note(_bt))
-                       + _picks_details(P, bt["picks"], "Όλες οι επιλογές BTTS (αναφορά)"))
+                       + pd(P, bt["picks"], "Όλες οι επιλογές BTTS (αναφορά)"))
         npt = lists.get("nba_pts") or {"slip": None, "picks": []}
         _np = view("nba_pts" + sfx, npt["slip"])
         sec["nba_pts"] = (P.slip_block(_np, "🏀 Πόντοι παικτών NBA", br["unit"],
                                        "<p class='muted'>⚠️ ΠΕΙΡΑΜΑΤΙΚΟ — μόνο εικονικά χρήματα. Πιθανότητα από το Pinnacle (κύρια γραμμή) και προσέγγιση για τις υπόλοιπες γραμμές· "
                                        "τα props έχουν μεγάλο περιθώριο και δεν υπάρχει backtest. Μην παίξεις πραγματικά χρήματα πριν κριθούν 30 δελτία.</p>" + lock_note(_np))
-                         + _picks_details(P, npt["picks"], "Όλες οι επιλογές πόντων (αναφορά)"))
+                         + pd(P, npt["picks"], "Όλες οι επιλογές πόντων (αναφορά)"))
         for lid, title, what in (("corners", "🚩 Κόρνερ", "κόρνερ"), ("cards", "🟨 Κάρτες", "κάρτες"),
                                  ("throw_ins", "↔️ Πλάγια", "πλάγια"), ("players", "👤 Παίκτες", "παίκτες")):
             x = lists[lid]
@@ -1745,7 +1746,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             else:
                 slip_html = ("<div class='card'><h3>" + E(title) + ": δελτίο</h3><p class='muted'>Σήμερα δεν υπάρχουν αρκετές "
                              "επιλογές για δελτίο σε αυτή την κατηγορία.</p></div>")
-            body = slip_html + f"<div class='card'><h3>{title}: οδηγίες</h3>{note}</div>" + _picks_details(P, x["picks"], f"Όλες οι επιλογές {what} (αναφορά)")
+            body = slip_html + f"<div class='card'><h3>{title}: οδηγίες</h3>{note}</div>" + pd(P, x["picks"], f"Όλες οι επιλογές {what} (αναφορά)")
             sec[lid] = body
         _cb = view("combo" + sfx, lists["combo"]["slip"])
         sec["combo"] = P.slip_block(_cb, "🔀 Συνδυαστικό (διαφορετικές αγορές)", br["unit"], lock_note(_cb))
@@ -1901,7 +1902,9 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
             sec[tid] = bar + "".join(f"<div class='tierpane' data-tier='{t}'{'' if t == dflt else ' hidden'}>{h}</div>" for t, h in panes)
     for tid, h in ydays.items():       # «Χθες» κάτω από το σημερινό δελτίο, εκτός των επιπέδων ρίσκου
         sec[tid] = sec[tid] + h
-    body = "".join(f"<section class='tab{' on' if i == 0 else ''}' id='t-{tid}' role='tabpanel'>{sec.get(tid, '')}</section>"
+    LAZY = ("analysis", "check")       # βαριές καρτέλες: το περιεχόμενό τους μπαίνει σε <template> και «χτίζεται» μόλις τις ανοίξεις (πιο γρήγορο άνοιγμα της σελίδας)
+    body = "".join((f"<section class='tab' id='t-{tid}' role='tabpanel' data-lazy='1'><template>{sec.get(tid, '')}</template></section>" if (tid in LAZY and i != 0)
+                    else f"<section class='tab{' on' if i == 0 else ''}' id='t-{tid}' role='tabpanel'>{sec.get(tid, '')}</section>")
                    for i, (tid, _) in enumerate(TABS))
     names = dict(TABS)
     bar_html = "".join(
@@ -1958,13 +1961,21 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
  const grpOf = t => Object.keys(GR).find(g => GR[g].indexOf(t) >= 0);
  const barBtns = document.querySelectorAll('.bar button'), chipBtns = document.querySelectorAll('.chipnav button');
  let lastIn = {{}};
+ function mat(s){{                    // υλοποίηση «τεμπέλικης» καρτέλας: αντιγραφή από το <template> + επανεκκίνηση των inline scripts
+   if(!s || !s.dataset.lazy) return;
+   delete s.dataset.lazy;
+   const tpl = s.querySelector(':scope > template'); if(!tpl) return;
+   const frag = tpl.content.cloneNode(true);
+   frag.querySelectorAll('script').forEach(o => {{ if(o.type && o.type !== 'text/javascript') return; const n = document.createElement('script'); n.textContent = o.textContent; o.replaceWith(n); }});
+   tpl.remove(); s.appendChild(frag);
+ }}
  function show(t){{
    const g = grpOf(t); lastIn[g] = t;
    barBtns.forEach(b => b.setAttribute('aria-selected', String(b.dataset.g===g)));
    document.querySelectorAll('.chipnav').forEach(c => c.hidden = (c.id !== 'cn-'+g));
    chipBtns.forEach(b => b.setAttribute('aria-selected', String(b.dataset.t===t)));
    document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id==='t-'+t));
-   const s = document.getElementById('t-'+t); if(s) drawIn(s);
+   const s = document.getElementById('t-'+t); mat(s); if(s) drawIn(s);
    window.scrollTo({{top:0}});
    try {{ localStorage.setItem('betbot_tab', new Date().toDateString() + '|' + t); }} catch(e) {{}}
  }}

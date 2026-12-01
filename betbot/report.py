@@ -131,11 +131,11 @@ class Page:
         self.charts = []
         self.n = 0
 
-    def chart(self, cfg, small=False):
+    def chart(self, cfg, small=False, tall=False):
         self.n += 1
         cid = f"c{self.n}"
         self.charts.append((cid, cfg))
-        return f'<div class="chart{" sm" if small else ""}"><canvas id="{cid}" role="img"></canvas></div>'
+        return f'<div class="chart{" sm" if small else " tall" if tall else ""}"><canvas id="{cid}" role="img"></canvas></div>'
 
     # ---------------- μία επιλογή ----------------
     def pick_row(self, c, show_fair=True, find=False):
@@ -1552,6 +1552,50 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
         G["more"].append("<div class='card'><h3>💶 Σωρευτικό κέρδος/ζημιά (€, εικονικά)</h3>" + P.chart(
             {"type": "line", "data": {"labels": [f"{d[8:10]}/{d[5:7]}" for d in days], "datasets": ds},
              "options": {"scales": {"y": {"title": {"display": True, "text": "€"}}}, "plugins": {"legend": {"position": "bottom"}}}}) + "</div>")
+    # ---- γραφήματα συνόλου: ημερήσιο και σωρευτικό Κ/Ζ (όλα τα ταμεία με απόδοση πρακτορείου μαζί)
+    _real = [r for r in rows if not r.get("fair") and r.get("series")]
+    if _real:
+        _days = sorted({d for r in _real for d, _ in r["series"]})
+        _cum, _last = [], {id(r): 0.0 for r in _real}
+        for d in _days:
+            for r in _real:
+                m = dict(r["series"])
+                if d in m:
+                    _last[id(r)] = m[d]
+            _cum.append(round(sum(_last.values()), 2))
+        _daily = [round(_cum[i] - (_cum[i - 1] if i else 0.0), 2) for i in range(len(_cum))]
+        if len(_days) >= 2:
+            _lab = [f"{d[8:10]}/{d[5:7]}" for d in _days]
+            G["total"].insert(1, "<div class='card'><h3>📈 Πώς πάει το ταμείο μας</h3><p class='muted'>Όλα τα εικονικά δελτία μαζί. Η γραμμή είναι το σύνολο κέρδους/ζημιάς, "
+                              "οι μπάρες το αποτέλεσμα κάθε ημέρας (πράσινο κέρδος, κόκκινο ζημιά).</p>" + P.chart(
+                {"type": "bar", "data": {"labels": _lab, "datasets": [
+                    {"type": "line", "label": "Σύνολο €", "data": _cum, "borderColor": "var(--s1)", "backgroundColor": "var(--s1)", "tension": .25, "pointRadius": 2, "order": 1},
+                    {"label": "Ημέρα €", "data": _daily, "backgroundColor": ["var(--good)" if x >= 0 else "var(--bad)" for x in _daily], "order": 2}]},
+                 "options": {"scales": {"y": {"title": {"display": True, "text": "€"}}}, "plugins": {"legend": {"position": "bottom"}}}}) + "</div>")
+    # ---- γράφημα: αναμενόμενη vs πραγματική επιτυχία δελτίων ανά κατηγορία (όλα τα επίπεδα μαζί, κριθέντα)
+    _byc = {}
+    for r in rows:
+        if r["settled"] and r.get("avg_p") and r["hit"] is not None:
+            a = _byc.setdefault(r["cat"], [0, 0.0, 0.0])
+            a[0] += r["settled"]; a[1] += r["avg_p"] * r["settled"]; a[2] += r["hit"] * r["settled"]
+    _byc = {c: a for c, a in _byc.items() if a[0] >= 3}
+    if _byc:
+        _cs = [c for c in CATS if c in _byc]
+        G["total"].insert(2, "<div class='card'><h3>🎯 Κατηγορίες: αναμενόμενη vs πραγματική επιτυχία</h3><p class='muted'>Για κάθε κατηγορία, πόσο έλεγε το bot ότι θα περάσει "
+                          "και πόσο πέρασε πραγματικά (μόνο κριθέντα δελτία, όλα τα επίπεδα μαζί). Όταν η δεύτερη μπάρα είναι χαμηλότερη, το bot ήταν πολύ αισιόδοξο.</p>" + P.chart(
+            {"type": "bar", "data": {"labels": [f"{CAT_NAME[c]} ({_byc[c][0]})" for c in _cs], "datasets": [
+                {"label": "Αναμενόταν %", "data": [round(_byc[c][1] / _byc[c][0] * 100) for c in _cs], "backgroundColor": "var(--s1)"},
+                {"label": "Βγήκε %", "data": [round(_byc[c][2] / _byc[c][0] * 100) for c in _cs], "backgroundColor": "var(--s3)"}]},
+             "options": {"scales": {"y": {"min": 0, "max": 100}}, "plugins": {"legend": {"position": "bottom"}}}}, small=True) + "</div>")
+    # ---- γράφημα: επιτυχία ανά αγορά (σκέλη)
+    _bm = [r for r in ((st or {}).get("legs") or {}).get("by_market", []) if r.get("p") is not None and r["n"] >= 5][:8]
+    if _bm:
+        G["lessons"].append("<div class='card'><h3>🧩 Ποιες αγορές δουλεύουν (σκέλη)</h3><p class='muted'>Για τις πιο συχνές αγορές: τι περίμενε το bot και τι βγήκε. "
+                            "Όπου η «Βγήκε» είναι πολύ κάτω από την «Αναμενόταν», το bot τη διορθώνει ή την αποφεύγει.</p>" + P.chart(
+            {"type": "bar", "data": {"labels": [f"{r['key']} (n={r['n']})" for r in _bm], "datasets": [
+                {"label": "Αναμενόταν %", "data": [round(r["p"] * 100) for r in _bm], "backgroundColor": "var(--s1)"},
+                {"label": "Βγήκε %", "data": [round(r["hit"] * 100) for r in _bm], "backgroundColor": "var(--s3)"}]},
+             "options": {"indexAxis": "y", "scales": {"x": {"min": 0, "max": 100}}, "plugins": {"legend": {"position": "bottom"}}}}, tall=True) + "</div>")
     # ---- βαθμονόμηση
     lg = (st or {}).get("legs") or {}
     bp = [r for r in lg.get("by_p", []) if r["p"] is not None]

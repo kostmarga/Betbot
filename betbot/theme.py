@@ -216,6 +216,10 @@ div.tk .sc{font-family:var(--mono)}
 .verdict{font-size:12.5px;margin-top:6px;padding:6px 9px;border-radius:8px;background:var(--chip);line-height:1.4}
 .verdict.ok{background:var(--accent-soft)}.verdict.ko{background:color-mix(in srgb,var(--warn) 22%,transparent)}.verdict.mid{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 
+/* Bet Builder */
+.bbhd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.bbrow{border-top:1px solid var(--border);padding:10px 0}.bbrow:first-of-type{border-top:0}
+.bbnum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 6px}
 /* crest με λογότυπο ESPN */
 .crest{position:relative;overflow:hidden}
 .crest.has{background:#fff;box-shadow:inset 0 0 0 1px var(--border)}

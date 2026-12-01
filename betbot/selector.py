@@ -458,6 +458,7 @@ def build_candidates(db, cfg, models, now):
                         ov = float(pred.matrix[g > l].sum())
                         probs[("OU", "OVER", l)], probs[("OU", "UNDER", l)] = (ov, None), (1 - ov, None)
                 ctx.model = fm
+                ctx.mat = pred.matrix                # για το Bet Builder (κοινές πιθανότητες ίδιου αγώνα)
                 ctx.exp = f"{pred.lam_home:.2f} – {pred.lam_away:.2f} γκολ"
                 ctx.form_home, ctx.form_away = fm.form(m["home"], 10), fm.form(m["away"], 10)
                 ctx.h2h = fm.h2h(m["home"], m["away"])

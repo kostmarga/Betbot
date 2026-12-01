@@ -1,0 +1,91 @@
+"""Bet Builder: κοινή πιθανότητα δύο επιλογών ΤΟΥ ΙΔΙΟΥ αγώνα (π.χ. «1» + «Over 1.5», «BTTS Ναι» + «Over 2.5»).
+
+Τα πρακτορεία τιμολογούν συχνά τέτοιους συνδυασμούς σαν ανεξάρτητους (γινόμενο αποδόσεων) ή με δική τους, χοντρική συσχέτιση.
+Στην πραγματικότητα οι επιλογές ενός αγώνα εξαρτώνται από τα ίδια γκολ: άλλες είναι θετικά συσχετισμένες (1 + Over 1.5: κοινή πιθανότητα
+ΜΕΓΑΛΥΤΕΡΗ από το γινόμενο) και άλλες αρνητικά (BTTS Ναι + Under 2.5: ΜΙΚΡΟΤΕΡΗ).
+
+Μέθοδος (αγορά πρώτα): παίρνουμε από τον πίνακα σκορ του μοντέλου τον ΛΟΓΟ συσχέτισης r = P(Α∧Β) / (P(Α)·P(Β)) και τον εφαρμόζουμε στις
+πιθανότητες που ήδη χρησιμοποιεί το bot για κάθε σκέλος (Pinnacle + διορθώσεις): P(Α∧Β) ≈ P(Α)·P(Β)·r, με όρια Fréchet
+max(0, PΑ+PΒ−1) ≤ P ≤ min(PΑ, PΒ). Δίνουμε την ΕΛΑΧΙΣΤΗ απόδοση που αξίζει να δεις στο Bet Builder του πρακτορείου (1/P)."""
+from __future__ import annotations
+
+import numpy as np
+
+FAMILY = {"1X2": "res", "DC": "res", "OU": "ou", "BTTS": "btts"}
+
+
+def _mask(shape, market, sel, line):
+    n, m = shape
+    h, a = np.indices((n, m))
+    if market == "1X2":
+        return {"1": h > a, "X": h == a, "2": h < a}[sel]
+    if market == "DC":
+        return {"1X": h >= a, "X2": h <= a, "12": h != a}[sel]
+    if market == "OU":
+        return ((h + a) > line) if sel == "OVER" else ((h + a) < line)
+    if market == "BTTS":
+        return ((h > 0) & (a > 0)) if sel == "YES" else ~((h > 0) & (a > 0))
+    raise KeyError(market)
+
+
+def joint(matrix, A, B):
+    """(P(Α∧Β), P(Α), P(Β)) από τον πίνακα σκορ· A,B = (αγορά, επιλογή, γραμμή)."""
+    ma, mb = _mask(matrix.shape, *A), _mask(matrix.shape, *B)
+    return float(matrix[ma & mb].sum()), float(matrix[ma].sum()), float(matrix[mb].sum())
+
+
+def combine(matrix, ca, cb):
+    """Κοινή πιθανότητα δύο υποψήφιων σκελών του ίδιου αγώνα ή None αν δεν ταιριάζουν.
+    Επιστρέφει dict: p (κοινή), p_ind (γινόμενο), r (λόγος συσχέτισης), fair (1/p)."""
+    A, B = (ca["market"], ca["selection"], ca.get("line")), (cb["market"], cb["selection"], cb.get("line"))
+    if ca["market"] not in FAMILY or cb["market"] not in FAMILY or FAMILY[ca["market"]] == FAMILY[cb["market"]]:
+        return None
+    pab, pa, pb = joint(matrix, A, B)
+    if pa < 1e-6 or pb < 1e-6 or pab < 1e-6:
+        return None                                # αντιφατικές (ή σχεδόν αδύνατες) επιλογές
+    r = pab / (pa * pb)
+    xa, xb = ca["p"], cb["p"]
+    p = min(min(xa, xb), max(max(0.0, xa + xb - 1), xa * xb * r))
+    return {"p": p, "p_ind": xa * xb, "r": r, "fair": 1 / p}
+
+
+def top_combos(cands, cfg) -> list:
+    """Οι καλύτερες δυάδες ανά ποδοσφαιρικό αγώνα, με φθίνουσα κοινή πιθανότητα."""
+    b = (cfg or {}).get("builder") or {}
+    if not b.get("enabled", True):
+        return []
+    lo, mj, per, top = float(b.get("min_leg_prob", 0.62)), float(b.get("min_joint", 0.50)), int(b.get("per_match", 2)), int(b.get("max_matches", 12))
+    by = {}
+    for c in cands.get("with_odds", []):
+        if c.get("sport") == "football" and c["market"] in FAMILY and c["p"] >= lo and c.get("odds"):
+            by.setdefault(c["match_id"], []).append(c)
+    out = []
+    for mid, cs in by.items():
+        mat = getattr((cands.get("contexts") or {}).get(mid), "mat", None)
+        if mat is None:
+            continue
+        rows, seen = [], set()
+        for i, a in enumerate(cs):
+            for bb in cs[i + 1:]:
+                j = combine(mat, a, bb)
+                if not j or j["p"] < mj:
+                    continue
+                key = frozenset(((a["market"], a["selection"], a.get("line")), (bb["market"], bb["selection"], bb.get("line"))))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append({**j, "a": a, "b": bb})
+        rows.sort(key=lambda r: -r["p"])
+        used, picked = set(), []
+        for r in rows:                              # όχι δύο φορές το ίδιο σκέλος στον ίδιο αγώνα
+            ids = {(r["a"]["market"], r["a"]["selection"], r["a"].get("line")), (r["b"]["market"], r["b"]["selection"], r["b"].get("line"))}
+            if ids & used:
+                continue
+            used |= ids
+            picked.append(r)
+            if len(picked) >= per:
+                break
+        if picked:
+            out.append({"match_id": mid, "m": cs[0], "rows": picked})
+    out.sort(key=lambda x: -x["rows"][0]["p"])
+    return out[:top]

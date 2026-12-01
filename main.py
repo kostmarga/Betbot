@@ -341,6 +341,35 @@ def export_candidates(cfg, now, cands) -> int:
     return len(rows)
 
 
+def save_builder_shadow(db, cfg, now, combos):
+    """Σκιώδες πείραμα Bet Builder (list_name = shadow_builder): ο καλύτερος συνδυασμός ανά αγώνα καταγράφεται με την ΚΟΙΝΗ πιθανότητα του bot
+    και κρίνεται στο παρασκήνιο, ώστε να δούμε αν οι κοινές πιθανότητες (με συσχέτιση) βγαίνουν στην πράξη. Δεν εμφανίζεται ως δελτίο."""
+    from zoneinfo import ZoneInfo
+    from betbot.util import sport_day
+    if not ((cfg.get("builder") or {}).get("shadow", True)):
+        return 0
+    tz_ = ZoneInfo(cfg["timezone"])
+    day = sport_day(now, tz_).strftime("%Y-%m-%d")
+    fresh_after = iso(datetime.strptime(day, "%Y-%m-%d").replace(hour=6, tzinfo=tz_))
+    n = 0
+    for g in combos:
+        r = g["rows"][0]
+        a, b = r["a"], r["b"]
+        sid = f"{day}#shadow_builder:{g['match_id']}:{a['market']}{a['selection']}{a.get('line')}:{b['market']}{b['selection']}{b.get('line')}"
+        if db.conn.execute("SELECT 1 FROM slips WHERE slip_id LIKE ?", (f"{day}#shadow_builder:{g['match_id']}:%",)).fetchone():
+            continue                         # ένας συνδυασμός ανά αγώνα την ημέρα (κλειδωμένος ο πρώτος)
+        if db.save_slip(sid, iso(now), "shadow_builder", round(r["fair"], 2), r["p"], 1.0, [slim(a), slim(b)], keep_first=True, fresh_after=fresh_after) is not False:
+            n += 1
+    if n:
+        log.info("Bet Builder: %d νέοι συνδυασμοί (σκιώδες πείραμα)", n)
+    return n
+
+
+def builder_summary(db):
+    ss = [s for s in db.slips() if s.get("list_name") == "shadow_builder" and s["status"] in ("won", "lost")]
+    return {"done": len(ss), "won": sum(1 for s in ss if s["status"] == "won"), "exp": sum(s["model_prob"] for s in ss)} if ss else None
+
+
 def save_value_scan(db, cfg, now, cands):
     """«Αναζήτηση αξίας» (σκιώδες πείραμα, list_name = shadow_vscan, ΜΟΝΑ στοιχήματα 1 μονάδας): επιλογές όπου η τιμή του Stoiximan είναι
     ΨΗΛΟΤΕΡΗ από τη δίκαιη τιμή του Pinnacle (edge = τιμή_stx × p_pinnacle − 1 ≥ `value_scan.min_edge`). Δεν εμφανίζεται ως πρόταση·
@@ -522,6 +551,7 @@ def main(argv=None):
     db = DB(cfg["database"])
     ctx = Context(db=db, cfg=cfg, now=now, aliases=cfg["team_aliases"])
     notes = []
+    builder_cache = {}
 
     # 1) Άντληση (κάθε agent ανεξάρτητα – αν πέσει ένας, συνεχίζουν οι άλλοι)
     if a.demo:
@@ -602,6 +632,10 @@ def main(argv=None):
     try:
         save_shadows(db, cfg, now, cands)
         save_value_scan(db, cfg, now, cands)
+        from betbot import builder as _bld
+        _bc = _bld.top_combos(cands, cfg)
+        save_builder_shadow(db, cfg, now, _bc)
+        builder_cache["rows"] = _bc
     except Exception as e:
         log.warning("Σκιώδη ταμεία: %s", e)
     notify_pending = True           # οι ειδοποιήσεις στέλνονται ΜΕΤΑ την αποθήκευση όλων των δελτίων (κύρια, επίπεδα, επιπλέον)
@@ -693,6 +727,12 @@ def main(argv=None):
         _hide = lambda d: {k: ({**v, "slip": None} if (k != "morning" and isinstance(v, dict) and "slip" in v) else v) for k, v in d.items()}
         lists = _hide(lists)
         tier_lists = {t: _hide(tl) for t, tl in (tier_lists or {}).items()}
+    try:
+        st = dict(st or {})
+        st["builder"] = builder_cache.get("rows") or []
+        st["builder_sum"] = builder_summary(db)
+    except Exception as e:
+        log.warning("Bet Builder: %s", e)
     try:
         if not a.demo:
             from betbot import crests as _cr

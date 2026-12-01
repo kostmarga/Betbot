@@ -33,7 +33,7 @@ TABS = [
     ("today", "🎯 Σήμερα"), ("morning", "☀️ Πρωινό"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
     ("x100", "🎰 100+"), ("overs", "Over"), ("btts", "BTTS"), ("nba_pts", "🏀 Πόντοι NBA"), ("corners", "🚩 Κόρνερ"), ("cards", "🟨 Κάρτες"),
     ("throw_ins", "↔️ Πλάγια"), ("players", "👤 Παίκτες"), ("combo", "🔀 Συνδυαστικό"),
-    ("check", "🔍 Έλεγχος δελτίου"), ("live", "Live αξία"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
+    ("check", "🔍 Έλεγχος δελτίου"), ("live", "Live αξία"), ("builder", "🧩 Bet Builder"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
 ]
 SLIP_TABS = ("morning", "recommended", "safe", "x10", "x30", "x100", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
 GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG path, καρτέλες)
@@ -41,7 +41,7 @@ GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG 
     ("slips", "Δελτία", "M7 4h10a2 2 0 012 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 012-2zM9 9h6M9 13h6", SLIP_TABS),
     ("analysis", "Ανάλυση", "M4 20V10M10 20V4M16 20v-8M22 20H2", ("analysis",)),
     ("calendar", "Ημερολόγιο", "M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM4 10h16M8 3v4M16 3v4", ("calendar",)),
-    ("more", "Άλλα", "M5 12h.01M12 12h.01M19 12h.01", ("check", "live", "moves", "sources")),
+    ("more", "Άλλα", "M5 12h.01M12 12h.01M19 12h.01", ("check", "live", "builder", "moves", "sources")),
 ]
 LIST_NAMES = dict(TABS) | {"single": "⭐ Μονό της ημέρας", "safe1": "Safe (μονά)",
                            "fair_corners": "🚩 Κόρνερ (δίκαιη)", "fair_cards": "🟨 Κάρτες (δίκαιη)",
@@ -50,7 +50,7 @@ LIST_NAMES = dict(TABS) | {"single": "⭐ Μονό της ημέρας", "safe1"
 
 def plain(name) -> str:
     """Το όνομα χωρίς το αρχικό emoji (π.χ. «🛡️ Safe» -> «Safe»)."""
-    return re.sub(r"^[^0-9A-Za-zΑ-Ωα-ωά-ώ]+", "", name or "")
+    return re.sub(r"^[^0-9A-Za-zΑ-Ωα-ωΆ-Ώά-ώ]+", "", name or "")
 
 
 def _local(iso_s, tz):
@@ -1357,6 +1357,43 @@ def _live_html(pri) -> str:
             "<div id='livebox'></div>" + f"<script type='application/json' id='priors'>{data}</script><script>{LIVE_JS}</script>")
 
 
+def _builder_html(rows, summ, cfg) -> str:
+    """🧩 Bet Builder: δύο επιλογές του ΙΔΙΟΥ αγώνα με σωστή κοινή πιθανότητα (όχι γινόμενο) + ελάχιστη απόδοση που αξίζει στο πρακτορείο."""
+    from zoneinfo import ZoneInfo
+    from .util import parse_iso
+    intro = ("<div class='card'><h3>🧩 Bet Builder: συνδυασμοί του ίδιου αγώνα</h3><p class='muted'>Όταν παίζεις δύο επιλογές από τον ίδιο αγώνα (π.χ. νίκη + Over 1.5), "
+             "δεν είναι ανεξάρτητες: εξαρτώνται από τα ίδια γκολ. Εδώ υπολογίζουμε τη <b>σωστή κοινή πιθανότητα</b> και την <b>ελάχιστη απόδοση</b> που αξίζει να δεις στο "
+             "Bet Builder του Stoiximan. Αν σου δίνει <b>περισσότερη</b>, αξίζει· αν δίνει λιγότερη, άσ' το. Δεν παίζονται αυτόματα και δεν μπαίνουν σε δελτία, είναι εργαλείο για να ελέγχεις τιμές.</p>")
+    if summ and summ.get("done"):
+        intro += (f"<p class='muted'>Πείραμα επαλήθευσης: {summ['done']} κριθέντες συνδυασμοί, πέρασαν {summ['won']} (το bot περίμενε {summ['exp']:.1f}).</p>")
+    if not rows:
+        return intro + "<p class='muted'>Δεν υπάρχουν αυτή τη στιγμή αγώνες με αρκετά ισχυρές επιλογές για συνδυασμό.</p></div>"
+    tz = ZoneInfo(cfg["timezone"])
+    out = [intro, "</div>"]
+    for g in rows:
+        m = g["m"]
+        try:
+            ko = parse_iso(m["kickoff"]).astimezone(tz).strftime("%H:%M")
+        except Exception:
+            ko = ""
+        items = []
+        for r in g["rows"]:
+            a, b = r["a"], r["b"]
+            naive = (a["odds"] * b["odds"])
+            gain = naive / r["fair"] - 1
+            tag = ("<span class='badge ok'>θετική συσχέτιση: οι δύο επιλογές συνήθως έρχονται μαζί</span>" if r["r"] >= 1.08 else
+                   "<span class='badge ko'>αρνητική συσχέτιση: δύσκολο να έρθουν μαζί</span>" if r["r"] <= 0.92 else "<span class='badge'>σχεδόν ανεξάρτητες</span>")
+            items.append(
+                f"<div class='bbrow'><div class='bbleg'><b>{E(a['label'])}</b> + <b>{E(b['label'])}</b></div>"
+                f"<div class='bbnum'><span><b>{r['p']:.0%}</b> κοινή πιθανότητα</span><span>αξίζει από <b>{r['fair']:.2f}</b></span>"
+                f"<span class='muted'>γινόμενο μονών {naive:.2f} · ανεξάρτητα {r['p_ind']:.0%}</span></div>{tag}"
+                + (f"<p class='muted' style='margin:4px 0 0'>Αν το πρακτορείο υπολογίζει σαν ανεξάρτητες ({naive:.2f}), η αξία είναι <b class='{'pos' if gain > 0 else 'neg'}'>{gain:+.0%}</b>.</p>")
+                + "</div>")
+        out.append(f"<div class='card bbcard'><div class='bbhd'>{_crest(m['home'])}<b>{E(m['home'])}</b> – {_crest(m['away'])}<b>{E(m['away'])}</b>"
+                   f"<span class='muted'> · {E(m.get('league_name') or '')} · {ko}</span></div>{''.join(items)}</div>")
+    return "".join(out)
+
+
 def _hero_html(plan, cfg, loc, n_matches, n_with, paper) -> str:
     """Η αρχική κάρτα: τι αποφασίζει το bot για σήμερα, σε μία ματιά."""
     br = cfg["bankroll"]
@@ -1905,6 +1942,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
                       + "</div>" + hist_chart + _clv_card(clv) + "</details>")
     sec["analysis"] = _analysis_html(P, cfg, paper, st, goals, clv, _details)
     sec["live"] = _live_html(inplay)
+    sec["builder"] = _builder_html((st or {}).get("builder"), (st or {}).get("builder_sum"), cfg)
     sec["calendar"] = _calendar_html(st) or "<div class='card'><p class='muted'>Το ημερολόγιο θα γεμίσει με τα πρώτα δελτία.</p></div>"
 
     # ⚙️ Πηγές + κανόνες

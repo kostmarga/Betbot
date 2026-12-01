@@ -353,6 +353,8 @@ def save_builder_shadow(db, cfg, now, combos):
     fresh_after = iso(datetime.strptime(day, "%Y-%m-%d").replace(hour=6, tzinfo=tz_))
     n = 0
     for g in combos:
+        if not g["rows"]:
+            continue
         r = g["rows"][0]
         a, b = r["a"], r["b"]
         sid = f"{day}#shadow_builder:{g['match_id']}:{a['market']}{a['selection']}{a.get('line')}:{b['market']}{b['selection']}{b.get('line')}"

@@ -22,6 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from .live import CORE_JS
+from . import help as _help
 from .util import iso, parse_iso, sport_day
 
 BLUE, ORANGE, MUTED = "#2a78d6", "#eb6834", "#898781"
@@ -1964,15 +1965,16 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BetBot Δελτίο</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BetBot">
-<meta name="generated" content="{iso(now)}"><style>{CSS}{EXTRA_CSS}</style></head><body><main>
+<meta name="generated" content="{iso(now)}"><style>{CSS}{EXTRA_CSS}{_help.CSS}</style></head><body><main>
 <header class="appbar"><div class="logo">B</div><div class="t"><b>BetBot</b><span>{GR_DAYS[loc.weekday()]} {loc:%d/%m} · ενημέρωση {loc:%H:%M}</span></div>
-<a class="pill live" href="live.html"><i></i>Live</a></header>
+<button type="button" id="helpbtn" class="helpbtn" aria-label="Βοήθεια: τι σημαίνει κάθε όρος;" title="Τι σημαίνει κάθε όρος;">?</button><a class="pill live" href="live.html"><i></i>Live</a></header>
 <div id="stale" class="banner" hidden></div>{('<div class="banner warn">' + E((st or {}).get("quota_warn")) + '</div>') if (st or {}).get("quota_warn") else ""}
 {"<div class='warn' style='border-left-color:var(--bad);margin-bottom:8px'><b>DEMO</b> – φανταστικές ομάδες και παίκτες, μόνο για να δεις πώς δουλεύει η σελίδα. Δεν είναι πραγματικό δελτίο.</div>" if cfg.get("_demo") else ""}
 {chips_html}{body}
 <div class="livestat" id="espnchk"></div>
 <p class="disclaimer">Στατιστική εκτίμηση, όχι εγγύηση. Ακόμα και οι «σίγουρες» επιλογές χάνουν περίπου 1 στις 3–4 φορές. Εικονικά στοιχήματα (paper trading) μέχρι να αποδειχθεί ότι υπάρχει πλεονέκτημα.</p></main>
 <nav class="bar" role="tablist">{bar_html}</nav>
+{_help.help_html()}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 (function(){{

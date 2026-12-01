@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 FAMILY = {"1X2": "res", "DC": "res", "OU": "ou", "BTTS": "btts"}
+FAMILY_B = {"ML": "res", "SPREAD": "res", "TOTAL": "ou"}          # μπάσκετ: αποτέλεσμα/χάντικαπ + σύνολο πόντων
 
 
 def _mask(shape, market, sel, line):
@@ -49,6 +50,42 @@ def combine(matrix, ca, cb):
     return {"p": p, "p_ind": xa * xb, "r": r, "fair": 1 / p}
 
 
+def _bb_event(pred, market, sel, line):
+    """Γεγονός μπάσκετ ως (s, t, kind): s·z < t για την τυποποιημένη διαφορά (kind='m') ή το σύνολο (kind='t')."""
+    from scipy.stats import norm
+    if market in ("ML", "SPREAD"):
+        L = 0.0 if market == "ML" else float(line)
+        home = sel == "HOME"
+        a = (-L - pred.margin) / pred.sd_margin                  # η διαφορά M > −L ⇔ z > a
+        return (-1, -a, "m") if home else (1, a, "m")
+    a = (float(line) - pred.total) / pred.sd_total               # σύνολο > γραμμή ⇔ z > a
+    return (-1, -a, "t") if sel == "OVER" else (1, a, "t")
+
+
+def combine_bb(pred, rho, ca, cb):
+    """Κοινή πιθανότητα για μπάσκετ (διαφορά και σύνολο ~ δισδιάστατη κανονική με συσχέτιση ρ από τα σφάλματα του ιστορικού).
+    Ένα γεγονός «αποτέλεσμα/χάντικαπ» και ένα «σύνολο». Επιστρέφει dict ή None."""
+    from scipy.stats import multivariate_normal, norm
+    fa, fb = FAMILY_B.get(ca["market"]), FAMILY_B.get(cb["market"])
+    if not fa or not fb or fa == fb:
+        return None
+    if fa == "ou":
+        ca, cb = cb, ca
+    s1, t1, _ = _bb_event(pred, ca["market"], ca["selection"], ca.get("line"))
+    s2, t2, _ = _bb_event(pred, cb["market"], cb["selection"], cb.get("line"))
+    pa, pb = float(norm.cdf(t1)), float(norm.cdf(t2))
+    if pa < 1e-6 or pb < 1e-6:
+        return None
+    r_ = s1 * s2 * rho
+    pj = float(multivariate_normal(mean=[0, 0], cov=[[1, r_], [r_, 1]]).cdf([t1, t2]))
+    if pj < 1e-6:
+        return None
+    r = pj / (pa * pb)
+    xa, xb = ca["p"], cb["p"]
+    p = min(min(xa, xb), max(max(0.0, xa + xb - 1), xa * xb * r))
+    return {"p": float(p), "p_ind": float(xa * xb), "r": float(r), "fair": float(1 / p)}
+
+
 def combine_n(matrix, cs):
     """Όπως η combine αλλά για 3+ σκέλη (ένα ανά οικογένεια αγοράς). Επιστρέφει dict ή None."""
     fams = [FAMILY.get(c["market"]) for c in cs]
@@ -78,17 +115,20 @@ def top_combos(cands, cfg) -> list:
     lo, mj, per, top = float(b.get("min_leg_prob", 0.62)), float(b.get("min_joint", 0.50)), int(b.get("per_match", 2)), int(b.get("max_matches", 12))
     by = {}
     for c in cands.get("with_odds", []):
-        if c.get("sport") == "football" and c["market"] in FAMILY and c["p"] >= lo and c.get("odds"):
+        if ((c.get("sport") == "football" and c["market"] in FAMILY) or (c.get("sport") == "basketball" and c["market"] in FAMILY_B and b.get("basketball", True))) \
+                and c["p"] >= lo and c.get("odds"):
             by.setdefault(c["match_id"], []).append(c)
     out = []
     for mid, cs in by.items():
-        mat = getattr((cands.get("contexts") or {}).get(mid), "mat", None)
+        cx = (cands.get("contexts") or {}).get(mid)
+        bball = cs[0].get("sport") == "basketball"
+        mat = getattr(cx, "bpred" if bball else "mat", None)
         if mat is None:
             continue
         rows, seen = [], set()
         for i, a in enumerate(cs):
             for bb in cs[i + 1:]:
-                j = combine(mat, a, bb)
+                j = combine_bb(mat, getattr(cx, "brho", 0.0), a, bb) if bball else combine(mat, a, bb)
                 if not j or j["p"] < mj:
                     continue
                 key = frozenset(((a["market"], a["selection"], a.get("line")), (bb["market"], bb["selection"], bb.get("line"))))
@@ -107,7 +147,7 @@ def top_combos(cands, cfg) -> list:
             if len(picked) >= per:
                 break
         tri = None
-        if b.get("triples", True):
+        if b.get("triples", True) and not bball:
             res = [c for c in cs if FAMILY[c["market"]] == "res"]
             ous = [c for c in cs if FAMILY[c["market"]] == "ou"]
             bts = [c for c in cs if FAMILY[c["market"]] == "btts"]

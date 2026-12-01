@@ -510,6 +510,7 @@ def build_candidates(db, cfg, models, now):
                 for k, v in bm.market_probs(pred, lines).items():
                     probs[k] = (v, None)
                 ctx.model = bm
+                ctx.bpred, ctx.brho = pred, getattr(bm, "rho_mt", 0.0)       # για το Bet Builder
                 ctx.exp = f"{pred.exp_home:.0f} – {pred.exp_away:.0f} πόντοι"
                 ctx.form_home, ctx.form_away = bm.form(m["home"], 10), bm.form(m["away"], 10)
                 ctx.h2h = bm.h2h(m["home"], m["away"])

@@ -138,7 +138,7 @@ tr:last-child td{border-bottom:0}
 .mv.dn{color:var(--s1)}.mv.up{color:var(--s2)}
 ul.why{margin:6px 0 4px 18px;padding:0;font-size:13px;color:var(--ink2)}
 details{margin-top:4px}summary{cursor:pointer;color:var(--ink2);font-size:13px}
-.chart{position:relative;height:250px;margin-top:8px}.chart.sm{height:170px}
+.chart{position:relative;height:250px;margin-top:8px}.chart.sm{height:170px}.chart.tall{height:340px}
 .rules li{margin:4px 0;font-size:14px;color:var(--ink2)}
 td.t{white-space:nowrap;color:var(--ink2)}
 /* --- ΕΠΙΛΟΓΗ: ευθυγραμμισμένη, με το «γιατί» ορατό --- */

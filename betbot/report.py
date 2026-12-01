@@ -1389,6 +1389,16 @@ def _builder_html(rows, summ, cfg) -> str:
                 f"<span class='muted'>γινόμενο μονών {naive:.2f} · ανεξάρτητα {r['p_ind']:.0%}</span></div>{tag}"
                 + (f"<p class='muted' style='margin:4px 0 0'>Αν το πρακτορείο υπολογίζει σαν ανεξάρτητες ({naive:.2f}), η αξία είναι <b class='{'pos' if gain > 0 else 'neg'}'>{gain:+.0%}</b>.</p>")
                 + "</div>")
+        tri = g.get("tri")
+        if tri:
+            L3 = tri["legs"]
+            naive3 = L3[0]["odds"] * L3[1]["odds"] * L3[2]["odds"]
+            gain3 = naive3 / tri["fair"] - 1
+            items.append(
+                f"<div class='bbrow'><div class='bbleg'><span class='badge'>3 επιλογές</span> <b>{E(L3[0]['label'])}</b> + <b>{E(L3[1]['label'])}</b> + <b>{E(L3[2]['label'])}</b></div>"
+                f"<div class='bbnum'><span><b>{tri['p']:.0%}</b> κοινή πιθανότητα</span><span>αξίζει από <b>{tri['fair']:.2f}</b></span>"
+                f"<span class='muted'>γινόμενο μονών {naive3:.2f} · ανεξάρτητα {tri['p_ind']:.0%}</span></div>"
+                f"<p class='muted' style='margin:4px 0 0'>Αν το πρακτορείο υπολογίζει σαν ανεξάρτητες ({naive3:.2f}), η αξία είναι <b class='{'pos' if gain3 > 0 else 'neg'}'>{gain3:+.0%}</b>.</p></div>")
         out.append(f"<div class='card bbcard'><div class='bbhd'>{_crest(m['home'])}<b>{E(m['home'])}</b> – {_crest(m['away'])}<b>{E(m['away'])}</b>"
                    f"<span class='muted'> · {E(m.get('league_name') or '')} · {ko}</span></div>{''.join(items)}</div>")
     return "".join(out)

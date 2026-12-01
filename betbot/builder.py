@@ -49,6 +49,27 @@ def combine(matrix, ca, cb):
     return {"p": p, "p_ind": xa * xb, "r": r, "fair": 1 / p}
 
 
+def combine_n(matrix, cs):
+    """Όπως η combine αλλά για 3+ σκέλη (ένα ανά οικογένεια αγοράς). Επιστρέφει dict ή None."""
+    fams = [FAMILY.get(c["market"]) for c in cs]
+    if None in fams or len(set(fams)) != len(cs):
+        return None
+    masks = [_mask(matrix.shape, c["market"], c["selection"], c.get("line")) for c in cs]
+    allm = masks[0].copy()
+    for mk in masks[1:]:
+        allm &= mk
+    pj = float(matrix[allm].sum())
+    pm = [float(matrix[mk].sum()) for mk in masks]
+    if min(pm) < 1e-6 or pj < 1e-6:
+        return None
+    ind_m = float(np.prod(pm))
+    r = pj / ind_m
+    xs = [c["p"] for c in cs]
+    ind = float(np.prod(xs))
+    p = min(min(xs), max(max(0.0, sum(xs) - (len(xs) - 1)), ind * r))
+    return {"p": p, "p_ind": ind, "r": r, "fair": 1 / p}
+
+
 def top_combos(cands, cfg) -> list:
     """Οι καλύτερες δυάδες ανά ποδοσφαιρικό αγώνα, με φθίνουσα κοινή πιθανότητα."""
     b = (cfg or {}).get("builder") or {}
@@ -85,7 +106,20 @@ def top_combos(cands, cfg) -> list:
             picked.append(r)
             if len(picked) >= per:
                 break
-        if picked:
-            out.append({"match_id": mid, "m": cs[0], "rows": picked})
-    out.sort(key=lambda x: -x["rows"][0]["p"])
+        tri = None
+        if b.get("triples", True):
+            res = [c for c in cs if FAMILY[c["market"]] == "res"]
+            ous = [c for c in cs if FAMILY[c["market"]] == "ou"]
+            bts = [c for c in cs if FAMILY[c["market"]] == "btts"]
+            best = None
+            for x in res:
+                for y in ous:
+                    for z in bts:
+                        j = combine_n(mat, [x, y, z])
+                        if j and j["p"] >= float(b.get("min_joint_3", 0.40)) and (best is None or j["p"] > best["p"]):
+                            best = {**j, "legs": [x, y, z]}
+            tri = best
+        if picked or tri:
+            out.append({"match_id": mid, "m": cs[0], "rows": picked, "tri": tri})
+    out.sort(key=lambda x: -max([x["rows"][0]["p"]] if x["rows"] else [0]))
     return out[:top]

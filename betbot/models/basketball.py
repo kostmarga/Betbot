@@ -40,6 +40,7 @@ class BasketballModel:
         self.teams, self.games = {}, None
         self.coef = None
         self.sd_margin = self.sd_total = None
+        self.rho_mt = 0.0
         self.history: list[dict] = []
         self.archive: list[dict] = []      # ΟΛΟ το ιστορικό αγώνων (όχι μόνο το παράθυρο εκπαίδευσης): φόρμα και H2H βλέπουν όσο πίσω έχουμε
 
@@ -85,6 +86,10 @@ class BasketballModel:
         et = (yh + ya) - (ph + pa)
         self.sd_margin = max(8.0, float(np.sqrt(np.average(em ** 2, weights=ww))))
         self.sd_total = max(10.0, float(np.sqrt(np.average(et ** 2, weights=ww))))
+        _wm = np.average(em, weights=ww); _wt = np.average(et, weights=ww)
+        _cv = np.average((em - _wm) * (et - _wt), weights=ww)
+        _sm, _st = np.sqrt(np.average((em - _wm) ** 2, weights=ww)), np.sqrt(np.average((et - _wt) ** 2, weights=ww))
+        self.rho_mt = float(max(-0.5, min(0.5, _cv / (_sm * _st)))) if _sm > 0 and _st > 0 else 0.0   # συσχέτιση σφάλματος διαφοράς-συνόλου (για Bet Builder)
         self.games = np.bincount([self.teams[r[0]] for r in rows] + [self.teams[r[1]] for r in rows],
                                  minlength=T)
         return self

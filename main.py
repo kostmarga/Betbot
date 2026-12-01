@@ -693,6 +693,12 @@ def main(argv=None):
         _hide = lambda d: {k: ({**v, "slip": None} if (k != "morning" and isinstance(v, dict) and "slip" in v) else v) for k, v in d.items()}
         lists = _hide(lists)
         tier_lists = {t: _hide(tl) for t, tl in (tier_lists or {}).items()}
+    try:
+        if not a.demo:
+            from betbot import crests as _cr
+            _cr.refresh(cfg, os.path.join(cfg["reports_dir"], "crests.json"))
+    except Exception as e:
+        log.warning("crests: %s", e)
     page = report.render_html(cfg, now, lists, cands, moves, hist, notes, clv, plan, goals, st, cidx, paper, tier_lists, inplay_pri, hlt)
     path = report.write_page(cfg["reports_dir"], now, page)
     log.info("Αναφορά: %s", path)

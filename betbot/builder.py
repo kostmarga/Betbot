@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 FAMILY = {"1X2": "res", "DC": "res", "OU": "ou", "BTTS": "btts"}
+COUNT = {"CORNERS": "corners", "CARDS": "cards"}        # κόρνερ/κάρτες: ξεχωριστά μοντέλα· με τα υπόλοιπα (και μεταξύ τους) υποθέτουμε ανεξαρτησία
 REDUNDANT = 0.985          # κοινή ≥ 98,5% της μικρότερης = η μία επιλογή περιέχει την άλλη
 FAMILY_B = {"ML": "res", "SPREAD": "res", "TOTAL": "ou"}          # μπάσκετ: αποτέλεσμα/χάντικαπ + σύνολο πόντων
 
@@ -39,6 +40,12 @@ def joint(matrix, A, B):
 def combine(matrix, ca, cb):
     """Κοινή πιθανότητα δύο υποψήφιων σκελών του ίδιου αγώνα ή None αν δεν ταιριάζουν.
     Επιστρέφει dict: p (κοινή), p_ind (γινόμενο), r (λόγος συσχέτισης), fair (1/p)."""
+    if ca["market"] in COUNT or cb["market"] in COUNT:
+        fa, fb = FAMILY.get(ca["market"]) or COUNT.get(ca["market"]), FAMILY.get(cb["market"]) or COUNT.get(cb["market"])
+        if not fa or not fb or fa == fb:
+            return None
+        xa, xb = ca["p"], cb["p"]            # δεν έχουμε κοινό μοντέλο με γκολ/αποτέλεσμα: υπόθεση ανεξαρτησίας (η συσχέτιση κόρνερ/κάρτες με γκολ είναι μικρή)
+        return {"p": float(xa * xb), "p_ind": float(xa * xb), "r": 1.0, "fair": float(1 / (xa * xb)), "indep": True}
     A, B = (ca["market"], ca["selection"], ca.get("line")), (cb["market"], cb["selection"], cb.get("line"))
     if ca["market"] not in FAMILY or cb["market"] not in FAMILY or FAMILY[ca["market"]] == FAMILY[cb["market"]]:
         return None
@@ -124,7 +131,10 @@ def top_combos(cands, cfg) -> list:
         return []
     lo, mj, per, top = float(b.get("min_leg_prob", 0.62)), float(b.get("min_joint", 0.50)), int(b.get("per_match", 2)), int(b.get("max_matches", 12))
     by = {}
-    for c in cands.get("with_odds", []):
+    for c in list(cands.get("with_odds", [])) + [x for x in cands.get("fair", []) if x.get("market") in COUNT]:
+        if c.get("sport") == "football" and c["market"] in COUNT and b.get("counts", True) and c["p"] >= lo and (c.get("odds") or c.get("fair_odds")):
+            by.setdefault(c["match_id"], []).append(c)
+            continue
         if ((c.get("sport") == "football" and c["market"] in FAMILY) or (c.get("sport") == "basketball" and c["market"] in FAMILY_B and b.get("basketball", True))) \
                 and c["p"] >= lo and c.get("odds"):
             by.setdefault(c["match_id"], []).append(c)
@@ -133,11 +143,13 @@ def top_combos(cands, cfg) -> list:
         cx = (cands.get("contexts") or {}).get(mid)
         bball = cs[0].get("sport") == "basketball"
         mat = getattr(cx, "bpred" if bball else "mat", None)
-        if mat is None:
+        if mat is None and not any(c["market"] in COUNT for c in cs):
             continue
         rows, seen = [], set()
         for i, a in enumerate(cs):
             for bb in cs[i + 1:]:
+                if mat is None and not (a["market"] in COUNT or bb["market"] in COUNT):
+                    continue
                 j = combine_bb(mat, getattr(cx, "brho", 0.0), a, bb) if bball else combine(mat, a, bb)
                 if not j or j["p"] < mj:
                     continue
@@ -157,10 +169,10 @@ def top_combos(cands, cfg) -> list:
             if len(picked) >= per:
                 break
         tri = None
-        if b.get("triples", True) and not bball:
-            res = [c for c in cs if FAMILY[c["market"]] == "res"]
-            ous = [c for c in cs if FAMILY[c["market"]] == "ou"]
-            bts = [c for c in cs if FAMILY[c["market"]] == "btts"]
+        if b.get("triples", True) and not bball and mat is not None:
+            res = [c for c in cs if FAMILY.get(c["market"]) == "res"]
+            ous = [c for c in cs if FAMILY.get(c["market"]) == "ou"]
+            bts = [c for c in cs if FAMILY.get(c["market"]) == "btts"]
             best = None
             for x in res:
                 for y in ous:

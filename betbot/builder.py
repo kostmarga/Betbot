@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 FAMILY = {"1X2": "res", "DC": "res", "OU": "ou", "BTTS": "btts"}
+REDUNDANT = 0.985          # κοινή ≥ 98,5% της μικρότερης = η μία επιλογή περιέχει την άλλη
 FAMILY_B = {"ML": "res", "SPREAD": "res", "TOTAL": "ou"}          # μπάσκετ: αποτέλεσμα/χάντικαπ + σύνολο πόντων
 
 
@@ -44,6 +45,8 @@ def combine(matrix, ca, cb):
     pab, pa, pb = joint(matrix, A, B)
     if pa < 1e-6 or pb < 1e-6 or pab < 1e-6:
         return None                                # αντιφατικές (ή σχεδόν αδύνατες) επιλογές
+    if pab >= REDUNDANT * min(pa, pb):
+        return None                                # η μία επιλογή συνεπάγεται την άλλη (π.χ. Goal-Goal ⇒ Over 1.5): περιττός συνδυασμός, τα πρακτορεία τον αποκλείουν
     r = pab / (pa * pb)
     xa, xb = ca["p"], cb["p"]
     p = min(min(xa, xb), max(max(0.0, xa + xb - 1), xa * xb * r))
@@ -96,6 +99,13 @@ def combine_n(matrix, cs):
     for mk in masks[1:]:
         allm &= mk
     pj = float(matrix[allm].sum())
+    for i in range(len(masks)):                  # περιττό σκέλος: οι υπόλοιπες το συνεπάγονται ήδη
+        rest = None
+        for k, mk in enumerate(masks):
+            if k != i:
+                rest = mk.copy() if rest is None else (rest & mk)
+        if pj >= REDUNDANT * float(matrix[rest].sum()):
+            return None
     pm = [float(matrix[mk].sum()) for mk in masks]
     if min(pm) < 1e-6 or pj < 1e-6:
         return None

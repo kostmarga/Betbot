@@ -1379,15 +1379,17 @@ def _builder_html(rows, summ, cfg) -> str:
         items = []
         for r in g["rows"]:
             a, b = r["a"], r["b"]
-            naive = (a["odds"] * b["odds"])
-            gain = naive / r["fair"] - 1
-            tag = ("<span class='badge ok'>θετική συσχέτιση: οι δύο επιλογές συνήθως έρχονται μαζί</span>" if r["r"] >= 1.08 else
+            has_o = bool(a.get("odds") and b.get("odds"))
+            naive = (a["odds"] * b["odds"]) if has_o else None
+            gain = (naive / r["fair"] - 1) if has_o else None
+            tag = ("<span class='badge'>ανεξάρτητες (υπόθεση: δεν έχουμε κοινό μοντέλο)</span>" if r.get("indep") else "<span class='badge ok'>θετική συσχέτιση: οι δύο επιλογές συνήθως έρχονται μαζί</span>" if r["r"] >= 1.08 else
                    "<span class='badge ko'>αρνητική συσχέτιση: δύσκολο να έρθουν μαζί</span>" if r["r"] <= 0.92 else "<span class='badge'>σχεδόν ανεξάρτητες</span>")
             items.append(
                 f"<div class='bbrow'><div class='bbleg'><b>{E(a['label'])}</b> + <b>{E(b['label'])}</b></div>"
                 f"<div class='bbnum'><span><b>{r['p']:.0%}</b> κοινή πιθανότητα</span><span>αξίζει από <b>{r['fair']:.2f}</b></span>"
-                f"<span class='muted'>γινόμενο μονών {naive:.2f} · ανεξάρτητα {r['p_ind']:.0%}</span></div>{tag}"
-                + (f"<p class='muted' style='margin:4px 0 0'>Αν το πρακτορείο υπολογίζει σαν ανεξάρτητες ({naive:.2f}), η αξία είναι <b class='{'pos' if gain > 0 else 'neg'}'>{gain:+.0%}</b>.</p>")
+                + (f"<span class='muted'>γινόμενο μονών {naive:.2f} · ανεξάρτητα {r['p_ind']:.0%}</span>" if has_o and not r.get("indep") else "")
+                + f"</div>{tag}"
+                + (f"<p class='muted' style='margin:4px 0 0'>Αν το πρακτορείο υπολογίζει σαν ανεξάρτητες ({naive:.2f}), η αξία είναι <b class='{'pos' if gain > 0 else 'neg'}'>{gain:+.0%}</b>.</p>" if has_o and not r.get("indep") else "")
                 + "</div>")
         tri = g.get("tri")
         if tri:

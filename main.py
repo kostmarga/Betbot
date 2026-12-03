@@ -360,7 +360,7 @@ def save_builder_shadow(db, cfg, now, combos):
         sid = f"{day}#shadow_builder:{g['match_id']}:{a['market']}{a['selection']}{a.get('line')}:{b['market']}{b['selection']}{b.get('line')}"
         if db.conn.execute("SELECT 1 FROM slips WHERE slip_id LIKE ?", (f"{day}#shadow_builder:{g['match_id']}:%",)).fetchone():
             continue                         # ένας συνδυασμός ανά αγώνα την ημέρα (κλειδωμένος ο πρώτος)
-        if db.save_slip(sid, iso(now), "shadow_builder", round(r["fair"], 2), r["p"], 1.0, [slim(a), slim(b)], keep_first=True, fresh_after=fresh_after) is not False:
+        if db.save_slip(sid, iso(now), "shadow_builder", round(r["fair"], 2), r["p"], 1.0, [slim(a, odds=a.get("odds") or a.get("fair_odds")), slim(b, odds=b.get("odds") or b.get("fair_odds"))], keep_first=True, fresh_after=fresh_after) is not False:
             n += 1
     if n:
         log.info("Bet Builder: %d νέοι συνδυασμοί (σκιώδες πείραμα)", n)

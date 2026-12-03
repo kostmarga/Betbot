@@ -863,7 +863,7 @@ def resettle_cards(db) -> int:
             status, payout = "lost", 0.0
         elif all(x in ("won", "void") for x in res):
             status = "void" if all(x == "void" for x in res) else "won"
-            payout = sl["stake"] * math.prod(l["odds"] for l in legs if l["result"] == "won")
+            payout = sl["stake"] * math.prod((l.get("odds") or l.get("fair_odds") or l.get("play_if") or 1.0) for l in legs if l["result"] == "won")
         else:
             status, payout = "open", 0.0
         db.update_slip(sl["slip_id"], status, payout, legs)
@@ -888,7 +888,7 @@ def settle_slips(db, now=None):
         if "lost" in res:
             db.update_slip(sl["slip_id"], "lost", 0.0, legs); done += 1
         elif all(r in ("won", "void") for r in res):
-            mult = math.prod(l["odds"] for l in legs if l["result"] == "won")
+            mult = math.prod((l.get("odds") or l.get("fair_odds") or l.get("play_if") or 1.0) for l in legs if l["result"] == "won")   # σκέλη «χωρίς απόδοση» (κόρνερ/κάρτες σε Bet Builder) δεν έχουν odds
             status = "void" if all(r == "void" for r in res) else "won"
             db.update_slip(sl["slip_id"], status, sl["stake"] * mult, legs); done += 1
         else:

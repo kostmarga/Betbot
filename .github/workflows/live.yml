@@ -1,3 +1,5 @@
+# 4/12/2026: «πυλωρός» (betbot/livegate.py): το live τρέχει πραγματικά ΜΟΝΟ όταν παίζει αγώνας δελτίου (docs/last_run.json → live_windows)·
+#   αλλιώς παραλείπονται όλα τα βαριά βήματα. Ο φύλακας του daily (παρακάτω) τρέχει πάντα.
 # BetBot LIVE – ανανεώνει τη σελίδα docs/live.html με την πορεία των δελτίων (κάθε 10 λεπτά).
 # Ώρες σε UTC. Ελλάδα = UTC+2 (χειμώνας) / UTC+3 (καλοκαίρι).
 #   Καθημερινά 14:00–21:50 UTC  = 16:00–23:50 Ελλάδας (χειμώνας)
@@ -61,9 +63,19 @@ jobs:
             echo "Το BetBot daily ξεκίνησε πρόσφατα ($age δευτερόλεπτα πριν) – δεν το ξαναξεκινάμε"
           fi
 
-      - run: pip install -r requirements.txt
+      - name: Πυλωρός – παίζει (ή ξεκινά σε λίγο) αγώνας δελτίου;
+        id: gate
+        env:
+          FORCE: ${{ inputs.force_daily }}
+        run: |
+          # Αν δεν παίζει κανένας αγώνας δελτίου, τα επόμενα βήματα παραλείπονται (το τρέξιμο τελειώνει σε δευτερόλεπτα).
+          if python -m betbot.livegate docs/last_run.json; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.gate.outputs.go == 'true'
+        run: pip install -r requirements.txt
 
       - name: Φόρτωση βάσης (branch data)
+        if: steps.gate.outputs.go == 'true'
         run: |
           # Η βάση ζει στο branch "data" (1 commit που ξαναγράφεται) ώστε το repo να μη φουσκώνει.
           # Πρώτη φορά: χρησιμοποιείται η αρχική βάση που υπάρχει στο main.
@@ -76,9 +88,11 @@ jobs:
           git update-index --skip-worktree data/betbot.sqlite   # να μην μπλέκει στα commit/pull του main
 
       - name: Live σελίδα
+        if: steps.gate.outputs.go == 'true'
         run: python main.py --live
 
       - name: Αποθήκευση docs/live.html
+        if: steps.gate.outputs.go == 'true'
         run: |
           git config user.name "betbot"
           git config user.email "betbot@users.noreply.github.com"

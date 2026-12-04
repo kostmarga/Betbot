@@ -501,6 +501,37 @@ def results_due_iso(db, now):
     return iso(best) if best else None
 
 
+def live_windows_iso(db, now):
+    """Παράθυρα [από, έως] (UTC, ενωμένα) όπου παίζουν αγώνες δελτίων που δεν έχουν ακόμα αποτέλεσμα· το διαβάζει ο «πυλωρός» του live
+    workflow για να μη φορτώνει/τρέχει τίποτα όταν δεν παίζει κανένας αγώνας (από 15' πριν το ξεκίνημα ως το τέλος + 30')."""
+    from datetime import timedelta
+    from betbot.util import parse_iso
+    end = {"football": 150, "basketball": 180, "nfl": 210}
+    wins = []
+    for sl in db.slips():
+        for l in sl["legs"]:
+            if l.get("result") not in (None, "open"):
+                continue
+            m = db.get_match(l["match_id"])
+            if m and m["status"] in ("finished", "postponed"):
+                continue
+            try:
+                ko = parse_iso(l["kickoff"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if now - ko > timedelta(hours=14) or ko - now > timedelta(hours=40):
+                continue
+            wins.append((ko - timedelta(minutes=15), ko + timedelta(minutes=end.get(l.get("sport"), 150) + 30)))
+    wins.sort()
+    merged = []
+    for a_, b_ in wins:
+        if merged and a_ <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b_)
+        else:
+            merged.append([a_, b_])
+    return [[iso(a_), iso(b_)] for a_, b_ in merged]
+
+
 def run_live(cfg, loop=False):
     import subprocess
     import time
@@ -746,7 +777,7 @@ def main(argv=None):
     log.info("Αναφορά: %s", path)
     try:    # πότε έτρεξε τελευταία φορά το bot (το διαβάζει το live workflow για να δει αν η σελίδα είναι ξεπερασμένη)
         with open(os.path.join(cfg["reports_dir"], "last_run.json"), "w", encoding="utf-8") as f:
-            json.dump({"generated": iso(now), "results_due": results_due_iso(db, now)}, f)
+            json.dump({"generated": iso(now), "results_due": results_due_iso(db, now), "live_windows": live_windows_iso(db, now)}, f)
     except OSError as e:
         log.warning("last_run.json: %s", e)
     try:    # live σελίδα (✅/❌ σε κάθε αγώνα) με τα δελτία της ημέρας

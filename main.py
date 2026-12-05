@@ -494,7 +494,7 @@ def results_due_iso(db, now):
                 due = parse_iso(l["kickoff"]) + timedelta(minutes=end.get(l.get("sport"), 150))
             except (KeyError, TypeError, ValueError):
                 continue
-            if now - due > timedelta(hours=12):      # παλιά/ξεχασμένα σκέλη δεν μετράνε
+            if now - due > timedelta(hours=4):      # παλιά/ξεχασμένα σκέλη δεν μετράνε (5/12/2026: 12→4 ώρες, αλλιώς ένα σκέλος που δεν κρίνεται ξεκινά daily κάθε 45' για 12 ώρες)
                 continue
             if best is None or due < best:
                 best = due
@@ -616,6 +616,12 @@ def main(argv=None):
             log.info("Επανακρίση κάρτες (κίτρινες+κόκκινες): %d δελτία", rc)
     except Exception as e:
         log.warning("resettle_cards: %s", e)
+    try:
+        nl = selector.link_stale_matches(db, ctx.aliases, now)
+        if nl:
+            log.info("Ταύτιση αγώνων χωρίς αποτέλεσμα με ολοκληρωμένους άλλης πηγής: %d", nl)
+    except Exception as e:
+        log.warning("link_stale_matches: %s", e)
     settled = selector.settle_slips(db, now)
     if settled:
         log.info("Εκκαθαρίστηκαν %d δελτία", settled)

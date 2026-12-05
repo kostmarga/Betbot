@@ -81,7 +81,12 @@ jobs:
           # Πρώτη φορά: χρησιμοποιείται η αρχική βάση που υπάρχει στο main.
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git fetch --depth=1 origin data
-            git show FETCH_HEAD:data/betbot.sqlite > data/betbot.sqlite
+            # από 5/12/2026 η βάση αποθηκεύεται συμπιεσμένη (.gz, ~5× μικρότερη)· το όριο της GitHub είναι 100 MB ανά αρχείο
+            if git cat-file -e FETCH_HEAD:data/betbot.sqlite.gz 2>/dev/null; then
+              git show FETCH_HEAD:data/betbot.sqlite.gz | gunzip > data/betbot.sqlite
+            else
+              git show FETCH_HEAD:data/betbot.sqlite > data/betbot.sqlite
+            fi
           else
             echo "Δεν υπάρχει ακόμα branch data – χρήση της αρχικής βάσης"
           fi

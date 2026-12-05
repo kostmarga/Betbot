@@ -844,6 +844,33 @@ def settle_leg(leg, match, db=None):
     return "open"
 
 
+def link_stale_matches(db, aliases, now) -> int:
+    """Αγώνες που ήρθαν από πηγή αποδόσεων (π.χ. oddsapi:…) και έμειναν «scheduled» αφού πέρασαν ώρες από την έναρξη, ενώ ΥΠΑΡΧΕΙ
+    ολοκληρωμένος αγώνας με τα ίδια ονόματα (ίδια σειρά γηπεδούχου) και ώρα ±45' από άλλη πηγή (ESPN/Euroleague): παίρνουν το σκορ του.
+    Έτσι τα δελτία δεν μένουν ανοιχτά για πάντα όταν η ταύτιση απέτυχε νωρίτερα (π.χ. «TBD» στο ESPN)."""
+    from datetime import timedelta
+    from .util import match_fixture, parse_iso, iso
+    n = 0
+    for m in db.matches(status="scheduled", since=iso(now - timedelta(days=10)), until=iso(now - timedelta(hours=3))):
+        if m["match_id"].startswith("espn:"):
+            continue
+        try:
+            ko = parse_iso(m["kickoff"])
+        except (TypeError, ValueError):
+            continue
+        cands = [c for c in db.matches(league=m["league"], since=iso(ko - timedelta(hours=2)), until=iso(ko + timedelta(hours=2)))
+                 if c["match_id"] != m["match_id"] and c["status"] == "finished" and c["home_score"] is not None
+                 and not c["match_id"].startswith("oddsapi:") and "TBD" not in (c["home"], c["away"])
+                 and abs((parse_iso(c["kickoff"]) - ko).total_seconds()) <= 2700]
+        best, _sc = match_fixture(m["home"], m["away"], cands, aliases or {}, threshold=0.72)
+        if best:
+            with db.tx() as c:
+                c.execute("UPDATE matches SET home_score=?, away_score=?, status='finished', updated_at=CURRENT_TIMESTAMP WHERE match_id=?",
+                          (best["home_score"], best["away_score"], m["match_id"]))
+            n += 1
+    return n
+
+
 def resettle_cards(db) -> int:
     """Ξαναϋπολογίζει σκέλη «κάρτες» που είχαν κριθεί μόνο με κίτρινες (πριν 16/11/2026, κόκκινη = 2 πόντοι)· ενημερώνει και το δελτίο. Idempotent."""
     fixed = 0

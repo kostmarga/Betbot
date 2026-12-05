@@ -335,6 +335,8 @@ class DB:
                 """INSERT INTO matches(match_id,sport,league,kickoff,home,away,home_score,away_score,status,source)
                    VALUES(:match_id,:sport,:league,:kickoff,:home,:away,:home_score,:away_score,:status,:source)
                    ON CONFLICT(match_id) DO UPDATE SET
+                     home=CASE WHEN matches.home='TBD' AND excluded.home!='TBD' THEN excluded.home ELSE matches.home END,
+                     away=CASE WHEN matches.away='TBD' AND excluded.away!='TBD' THEN excluded.away ELSE matches.away END,
                      kickoff=excluded.kickoff, home_score=excluded.home_score,
                      away_score=excluded.away_score, status=excluded.status,
                      updated_at=CURRENT_TIMESTAMP""",

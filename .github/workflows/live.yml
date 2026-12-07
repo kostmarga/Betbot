@@ -1,0 +1,112 @@
+# 4/12/2026: «πυλωρός» (betbot/livegate.py): το live τρέχει πραγματικά ΜΟΝΟ όταν παίζει αγώνας δελτίου (docs/last_run.json → live_windows)·
+#   αλλιώς παραλείπονται όλα τα βαριά βήματα. Ο φύλακας του daily (παρακάτω) τρέχει πάντα.
+# BetBot LIVE – ανανεώνει τη σελίδα docs/live.html με την πορεία των δελτίων (κάθε 10 λεπτά).
+# Ώρες σε UTC. Ελλάδα = UTC+2 (χειμώνας) / UTC+3 (καλοκαίρι).
+#   Καθημερινά 14:00–21:50 UTC  = 16:00–23:50 Ελλάδας (χειμώνας)
+#   Σαβ/Κυρ ακόμα 11:00–13:50 UTC = 13:00–15:50 Ελλάδας (πρωινά ματς)
+# ΚΟΣΤΟΣ: κάθε εκτέλεση χρεώνεται ~1 λεπτό. Σε private repo το όριο είναι 2.000 λεπτά/μήνα
+#   (≈1.440 για καθημερινά + ≈140 για Σαβ/Κυρ + η καθημερινή εκτέλεση). Αν περνάει το όριο:
+#   μίκρυνε τις ώρες ή βάλε "*/15". Σε public repo δεν υπάρχει όριο.
+# Διαβάζει τη βάση από το branch data (δεν τη γράφει) και κάνει commit ΜΟΝΟ το docs/live.html.
+# ΕΠΙΠΛΕΟΝ «φύλακας»: το GitHub καθυστερεί/χάνει τα προγραμματισμένα τρεξίματα του «BetBot daily». Αυτό το workflow τρέχει συχνά
+# (και το πρωί, 04:00–10:59 UTC κάθε 20'), οπότε σε κάθε εκτέλεση ρωτά «έτρεξε σήμερα το daily;» (betbot/freshness.py)
+# και, αν όχι, το ξεκινά με workflow_dispatch (όχι πιο συχνά από μία φορά ανά 45'). Αρκεί να τρέξει ΕΝΑ από τα πολλά.
+name: BetBot live
+
+on:
+  schedule:
+    - cron: "*/10 14-21 * * *"
+    - cron: "*/10 11-13 * * 0,6"
+    - cron: "*/20 4-10 * * *"      # πρωινός φύλακας: ξεκινά το daily αν δεν έχει τρέξει
+    - cron: "*/20 22-23,0-3 * * *" # νυχτερινός φύλακας (ματς NBA τελειώνουν τα ξημερώματα): ξεκινά το daily αν εκκρεμούν αποτελέσματα
+    - cron: "*/20 11-13 * * 1-5"   # μεσημεριανός φύλακας Δευ–Παρ
+  workflow_dispatch:
+    inputs:
+      force_daily:
+        description: "Δοκιμή: ξεκίνα το BetBot daily ανεξάρτητα από το αν η σελίδα είναι ξεπερασμένη"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write                   # για να ξεκινά το «BetBot daily» (workflow_dispatch)
+
+concurrency:
+  group: betbot-live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Φύλακας – έτρεξε σήμερα το «BetBot daily»; Αν όχι, ξεκίνα το
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force_daily }}
+        run: |
+          if [ "$FORCE" != "true" ] && python -m betbot.freshness docs/last_run.json; then exit 0; fi
+          last=$(gh run list --workflow daily.yml --limit 1 --json createdAt --jq '.[0].createdAt // ""')
+          age=999999
+          if [ -n "$last" ]; then age=$(( $(date +%s) - $(date -d "$last" +%s) )); fi
+          if [ "$age" -gt 2700 ]; then
+            echo "Ξεκινά το BetBot daily (τελευταίο run πριν από $age δευτερόλεπτα)"
+            gh workflow run daily.yml --ref main
+          else
+            echo "Το BetBot daily ξεκίνησε πρόσφατα ($age δευτερόλεπτα πριν) – δεν το ξαναξεκινάμε"
+          fi
+
+      - name: Πυλωρός – παίζει (ή ξεκινά σε λίγο) αγώνας δελτίου;
+        id: gate
+        env:
+          FORCE: ${{ inputs.force_daily }}
+        run: |
+          # Αν δεν παίζει κανένας αγώνας δελτίου, τα επόμενα βήματα παραλείπονται (το τρέξιμο τελειώνει σε δευτερόλεπτα).
+          if python -m betbot.livegate docs/last_run.json; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.gate.outputs.go == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Φόρτωση βάσης (branch data)
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          # Η βάση ζει στο branch "data" (1 commit που ξαναγράφεται) ώστε το repo να μη φουσκώνει.
+          # Πρώτη φορά: χρησιμοποιείται η αρχική βάση που υπάρχει στο main.
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            # από 5/12/2026 η βάση αποθηκεύεται συμπιεσμένη (.gz, ~5× μικρότερη)· το όριο της GitHub είναι 100 MB ανά αρχείο
+            if git cat-file -e FETCH_HEAD:data/betbot.sqlite.gz 2>/dev/null; then
+              git show FETCH_HEAD:data/betbot.sqlite.gz | gunzip > data/betbot.sqlite
+            else
+              git show FETCH_HEAD:data/betbot.sqlite > data/betbot.sqlite
+            fi
+          else
+            echo "Δεν υπάρχει ακόμα branch data – χρήση της αρχικής βάσης"
+          fi
+          git update-index --skip-worktree data/betbot.sqlite   # να μην μπλέκει στα commit/pull του main
+
+      - name: Live σελίδα
+        if: steps.gate.outputs.go == 'true'
+        run: python main.py --live
+
+      - name: Αποθήκευση docs/live.html
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          git config user.name "betbot"
+          git config user.email "betbot@users.noreply.github.com"
+          git add docs/live.html
+          git diff --cached --quiet && { echo "Καμία αλλαγή"; exit 0; }
+          git commit -m "Live $(date -u +%H:%M)Z"
+          for i in 1 2 3; do
+            git fetch -q origin main
+            if git rebase -q -X theirs origin/main && git push -q origin HEAD:main; then exit 0; fi
+            git rebase --abort 2>/dev/null || true; sleep 5
+          done
+          echo "Push απέτυχε"

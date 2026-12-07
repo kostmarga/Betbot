@@ -1,0 +1,256 @@
+<!doctype html><html lang="el"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BetBot Live</title><style>
+:root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--muted:#6b6a66;--line:#e1e0d9;--ok:#0a7a0a;--bad:#c62f2f;--live:#1a6fd4}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#f0efec;--muted:#a8a79f;--line:#2c2c2a;--ok:#35c035;--bad:#ef6a6a;--live:#5aa0f0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:14px}h1{font-size:22px;margin:0 0 2px}.sub{color:var(--muted);margin:0 0 10px}
+h2{font-size:16px;margin:20px 0 6px;color:var(--muted);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.tile .k{font-size:12px;color:var(--muted)}.tile .v{font-size:20px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.card h3{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.tot{color:var(--muted);font-weight:400;font-size:13px}
+.cnt{font-size:14px;margin:4px 0 2px}.cnt b{font-variant-numeric:tabular-nums}
+.leg{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.leg:first-of-type{border-top:0}.ic{font-size:21px;line-height:1.1}.m{font-size:13px;color:var(--muted)}.p{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.sc{font-variant-numeric:tabular-nums;font-weight:600}.won,.sure,.ok{color:var(--ok)}.lost,.dead,.bad{color:var(--bad)}.live{color:var(--live)}.n{color:var(--muted)}
+.badge{font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.b-won{color:var(--ok);border-color:var(--ok)}.b-lost{color:var(--bad);border-color:var(--bad)}.b-live{color:var(--live);border-color:var(--live)}
+#status{font-size:13px;color:var(--muted)}a{color:inherit}
+</style></head><body><main>
+<h1>BetBot Live</h1>
+<p class="sub">✅ βγήκε · ❌ έχασε · ▲ πάει καλά · ▼ πάει άσχημα · ○ δεν ξεκίνησε · – χωρίς live ·
+<a href="index.html">← Κύρια σελίδα</a></p>
+<p id="status">Φόρτωση…</p><p id="espnchk" class="muted"></p>
+<div id="app"><noscript>Η live σελίδα χρειάζεται JavaScript.</noscript></div>
+<p class="sub">Δεδομένα δελτίων από την εκτέλεση των 21:50 (07/12). Πηγή αποτελεσμάτων: ESPN και επίσημο API της Euroleague (ρωτά μόνο όσο παίζεται αγώνας, κάθε 2 λεπτά).
+Οι αποδόσεις δεν ανανεώνονται live. Παίκτες και πλάγια δεν παρακολουθούνται live.</p>
+</main>
+<script id="data" type="application/json" data-gen="2026-12-07T19:50:48Z">[{"id": "2026-12-07#recommended", "list": "recommended", "name": "Προτεινόμενο", "odds": 1.8696, "p": 0.4809581392549684, "fair": false, "day": "2026-12-07", "status": "open", "legs": [{"eid": "401888235", "lg": "tur.1", "sport": "football", "market": "CORNERS", "sel": "UNDER", "line": 11.5, "home": "Kasimpasa", "away": "Goztepe", "label": "Under 11.5 κόρνερ", "odds": 1.23, "ko": "2026-12-07T17:00:00Z", "res": "won", "sc": [1, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 1, "as": 1, "stats": {"home": {"corners": 2.0, "yellow": 3.0}, "away": {"corners": 5.0, "yellow": 1.0}}}}, {"eid": "401873108", "lg": "nfl", "sport": "nfl", "market": "TOTAL", "sel": "UNDER", "line": 56.5, "home": "Seattle Seahawks", "away": "Dallas Cowboys", "label": "Under 56.5 πόντοι", "odds": 1.52, "ko": "2026-12-08T01:15:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#recommended+2", "list": "recommended+2", "name": "Προτεινόμενο · επιπλέον", "odds": 1.9865000000000002, "p": 0.46160364638549384, "fair": false, "day": "2026-12-07", "status": "open", "legs": [{"eid": "401937104", "lg": "nba", "sport": "basketball", "market": "ML", "sel": "HOME", "line": null, "home": "Toronto Raptors", "away": "Charlotte Hornets", "label": "Νίκη Toronto Raptors", "odds": 1.37, "ko": "2026-12-08T00:30:00Z", "res": "open", "sc": null, "dbst": "scheduled"}, {"eid": "401937105", "lg": "nba", "sport": "basketball", "market": "TOTAL", "sel": "UNDER", "line": 236.5, "home": "Chicago Bulls", "away": "Brooklyn Nets", "label": "Under 236.5 πόντοι", "odds": 1.45, "ko": "2026-12-08T01:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#recommended~b", "list": "recommended~b", "name": "Προτεινόμενο · Χαμηλή πιθανότητα", "odds": 2.72832, "p": 0.3317592613991953, "fair": false, "day": "2026-12-07", "status": "lost", "legs": [{"eid": "401875011", "lg": "ita.1", "sport": "football", "market": "CARDS", "sel": "UNDER", "line": 5.5, "home": "Venezia", "away": "Sassuolo", "label": "Under 5.5 κάρτες", "odds": 1.16, "ko": "2026-12-07T17:30:00Z", "res": "lost", "sc": [2, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 2, "as": 1, "stats": {"home": {"corners": 8.0, "yellow": 5.0}, "away": {"corners": 3.0, "yellow": 2.0}}}}, {"eid": "401882778", "lg": "esp.1", "sport": "football", "market": "1X2", "sel": "1", "line": null, "home": "Sevilla", "away": "Málaga", "label": "1 · Νίκη Sevilla", "odds": 1.47, "ko": "2026-12-07T20:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}, {"eid": "401878317", "lg": "sco.1", "sport": "football", "market": "1X2", "sel": "2", "line": null, "home": "Hibernian", "away": "Rangers", "label": "2 · Νίκη Rangers", "odds": 1.6, "ko": "2026-12-07T20:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#recommended~b+2", "list": "recommended~b+2", "name": "Προτεινόμενο · Χαμηλή πιθανότητα · επιπλέον", "odds": 2.6219, "p": 0.3897924417709147, "fair": false, "day": "2026-12-07", "status": "open", "legs": [{"eid": "401937103", "lg": "nba", "sport": "basketball", "market": "TOTAL", "sel": "UNDER", "line": 241.5, "home": "Indiana Pacers", "away": "Miami Heat", "label": "Under 241.5 πόντοι", "odds": 1.57, "ko": "2026-12-08T00:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}, {"eid": "401937106", "lg": "nba", "sport": "basketball", "market": "TOTAL", "sel": "UNDER", "line": 235.5, "home": "New Orleans Pelicans", "away": "Golden State Warriors", "label": "Under 235.5 πόντοι", "odds": 1.67, "ko": "2026-12-08T01:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#safe", "list": "safe", "name": "Safe", "odds": 1.8730751999999997, "p": 0.4131148570719206, "fair": false, "day": "2026-12-07", "status": "open", "legs": [{"eid": "401896715", "lg": "gre.1", "sport": "football", "market": "CORNERS", "sel": "UNDER", "line": 11.5, "home": "Panetolikos", "away": "Atromitos", "label": "Under 11.5 κόρνερ", "odds": 1.16, "ko": "2026-12-07T17:00:00Z", "res": "won", "sc": [2, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 2, "as": 1, "stats": {"home": {"corners": 4.0, "yellow": 3.0}, "away": {"corners": 4.0, "yellow": 4.0}}}}, {"eid": "401875011", "lg": "ita.1", "sport": "football", "market": "CORNERS", "sel": "UNDER", "line": 12.5, "home": "Venezia", "away": "Sassuolo", "label": "Under 12.5 κόρνερ", "odds": 1.16, "ko": "2026-12-07T17:30:00Z", "res": "won", "sc": [2, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 2, "as": 1, "stats": {"home": {"corners": 8.0, "yellow": 5.0}, "away": {"corners": 3.0, "yellow": 2.0}}}}, {"eid": "401875107", "lg": "ita.1", "sport": "football", "market": "CORNERS", "sel": "UNDER", "line": 12.5, "home": "Fiorentina", "away": "Cagliari", "label": "Under 12.5 κόρνερ", "odds": 1.2, "ko": "2026-12-07T19:45:00Z", "res": "open", "sc": null, "dbst": "scheduled", "st": {"state": "in", "clock": "2'", "hs": 0, "as": 0, "stats": {"home": {"corners": 0.0, "yellow": 0.0}, "away": {"corners": 0.0, "yellow": 0.0}}}}, {"eid": "401882778", "lg": "esp.1", "sport": "football", "market": "CORNERS", "sel": "UNDER", "line": 12.5, "home": "Sevilla", "away": "Málaga", "label": "Under 12.5 κόρνερ", "odds": 1.16, "ko": "2026-12-07T20:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#btts~b", "list": "btts~b", "name": "BTTS · Χαμηλή πιθανότητα", "odds": 3.7324800000000007, "p": 0.23340363217202895, "fair": false, "day": "2026-12-07", "status": "won", "legs": [{"eid": "401888235", "lg": "tur.1", "sport": "football", "market": "BTTS", "sel": "YES", "line": null, "home": "Kasimpasa", "away": "Goztepe", "label": "Goal-Goal", "odds": 1.6, "ko": "2026-12-07T17:00:00Z", "res": "won", "sc": [1, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 1, "as": 1, "stats": {"home": {"corners": 2.0, "yellow": 3.0}, "away": {"corners": 5.0, "yellow": 1.0}}}}, {"eid": "401875011", "lg": "ita.1", "sport": "football", "market": "BTTS", "sel": "YES", "line": null, "home": "Venezia", "away": "Sassuolo", "label": "Goal-Goal", "odds": 1.62, "ko": "2026-12-07T17:30:00Z", "res": "won", "sc": [2, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 2, "as": 1, "stats": {"home": {"corners": 8.0, "yellow": 5.0}, "away": {"corners": 3.0, "yellow": 2.0}}}}, {"eid": "401883098", "lg": "esp.2", "sport": "football", "market": "BTTS", "sel": "YES", "line": null, "home": "Córdoba", "away": "Las Palmas", "label": "Goal-Goal", "odds": 1.44, "ko": "2026-12-07T17:30:00Z", "res": "won", "sc": [4, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 4, "as": 1, "stats": {"home": {"corners": 3.0, "yellow": 0.0}, "away": {"corners": 3.0, "yellow": 3.0}}}}]}, {"id": "2026-12-07#fair_corners", "list": "fair_corners", "name": "Κόρνερ", "odds": 1.9591, "p": 0.5242896213460206, "fair": true, "day": "2026-12-07", "status": "lost", "legs": [{"eid": "401883098", "lg": "esp.2", "sport": "football", "market": "CORNERS_MORE", "sel": "HOME", "line": null, "home": "Córdoba", "away": "Las Palmas", "label": "Περισσότερα κόρνερ: Córdoba", "odds": 1.43, "ko": "2026-12-07T17:30:00Z", "res": "lost", "sc": [4, 1], "dbst": "finished", "st": {"state": "post", "clock": "FT", "hs": 4, "as": 1, "stats": {"home": {"corners": 3.0, "yellow": 0.0}, "away": {"corners": 3.0, "yellow": 3.0}}}}, {"eid": "401885384", "lg": "por.1", "sport": "football", "market": "CORNERS", "sel": "UNDER", "line": 11.5, "home": "Alverca", "away": "Moreirense", "label": "Under 11.5 κόρνερ", "odds": 1.37, "ko": "2026-12-07T20:15:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#fair_cards", "list": "fair_cards", "name": "Κάρτες", "odds": 2.0147999999999997, "p": 0.5143775597256907, "fair": true, "day": "2026-12-07", "status": "open", "legs": [{"eid": "401876675", "lg": "fra.2", "sport": "football", "market": "CARDS", "sel": "UNDER", "line": 5.5, "home": "Rodez Aveyron", "away": "Stade de Reims", "label": "Under 5.5 κάρτες", "odds": 1.46, "ko": "2026-12-07T19:45:00Z", "res": "open", "sc": null, "dbst": "scheduled", "st": {"state": "in", "clock": "6'", "hs": 0, "as": 0, "stats": {"home": {"corners": 0.0, "yellow": 0.0}, "away": {"corners": 1.0, "yellow": 0.0}}}}, {"eid": "401878317", "lg": "sco.1", "sport": "football", "market": "CARDS", "sel": "UNDER", "line": 5.5, "home": "Hibernian", "away": "Rangers", "label": "Under 5.5 κάρτες", "odds": 1.38, "ko": "2026-12-07T20:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}, {"id": "2026-12-07#fair_players", "list": "fair_players", "name": "Παίκτες", "odds": 1.8769000000000002, "p": 0.5114189671451729, "fair": true, "day": "2026-12-07", "status": "open", "legs": [{"eid": "401882778", "lg": "esp.1", "sport": "football", "market": "PLAYER", "sel": "Gabriel Suazo|FOULS", "line": 1.0, "home": "Sevilla", "away": "Málaga", "label": "Gabriel Suazo 1+ φάουλ", "odds": 1.37, "ko": "2026-12-07T20:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}, {"eid": "401878317", "lg": "sco.1", "sport": "football", "market": "PLAYER", "sel": "Ryan Naderi|SOT", "line": 1.0, "home": "Hibernian", "away": "Rangers", "label": "Ryan Naderi 1+ σουτ στην εστία", "odds": 1.37, "ko": "2026-12-07T20:00:00Z", "res": "open", "sc": null, "dbst": "scheduled"}]}]</script>
+<script>
+// Κοινός κώδικας live (live σελίδα + κύρια σελίδα): κρίση επιλογής, ρώτημα ESPN ΜΟΝΟ όσο παίζεται αγώνας, χρονοδιάγραμμα.
+window.BetbotLive = (function(){
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
+const SPORT = {football: 'soccer', basketball: 'basketball', nfl: 'football'};
+const cache = {};                       // κλειδί αγώνα -> κατάσταση από ESPN
+let legs = [], onUpdate = function(){}, timer = null, lastOk = null, lastErr = null, browserOk = false;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EL = 'https://live.euroleague.net/api/Header';
+// Euroleague: επίσημο δημόσιο live API (σκορ + τέταρτο/χρόνος)· eid = «E2026-101»
+function parseEuroleague(d) {
+  const n = x => { const v = parseInt(x, 10); return isNaN(v) ? 0 : v; };
+  const hs = n(d.ScoreA), as_ = n(d.ScoreB), q = String(d.Quarter || '').trim();
+  return {state: d.Live ? 'in' : ((hs + as_) > 0 ? 'post' : 'pre'), clock: q ? 'Q' + q + ' · ' + d.RemainingPartialTime : (String(d.GameTime || '').trim() === '20:00' ? 'ημίχρονο' : (d.GameTime ? d.GameTime + "'" : '')), hs: hs, as: as_, stats: {}, ts: Date.now()};
+}
+const fetchLeg = l => {
+  if (l.lg === 'EL') { const p = String(l.eid).split('-'); return fetch(EL + '?gamecode=' + p[1] + '&seasoncode=' + p[0]).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(parseEuroleague); }
+  return fetch(ESPN + SPORT[l.sport] + '/' + l.lg + '/summary?event=' + l.eid).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(parseSummary);
+};
+const key = l => l.sport + '|' + l.lg + '|' + l.eid;
+const trackable = l => !!(l.eid && l.lg && SPORT[l.sport]);
+const hhmm = iso => { try { return new Date(iso).toLocaleTimeString('el-GR', {timeZone:'Europe/Athens', hour:'2-digit', minute:'2-digit', hour12:false}); } catch(e) { return ''; } };
+const pick = (o, names) => { for (const n of names) { if (o[n] != null && o[n] !== '') { const v = parseFloat(String(o[n]).replace('%','')); if (!isNaN(v)) return v; } } return null; };
+
+function parseSummary(d) {
+  const comp = d.header.competitions[0], t = (comp.status || {}).type || {}, by = {};
+  comp.competitors.forEach(c => by[c.homeAway] = c);
+  const num = x => { const v = parseInt(x, 10); return isNaN(v) ? 0 : v; };
+  const st = {state: t.state || 'pre', clock: t.detail || t.shortDetail || '', hs: num(by.home && by.home.score),
+              as: num(by.away && by.away.score), stats: {}, ts: Date.now()};
+  ((d.boxscore && d.boxscore.teams) || []).forEach(tm => {
+    const s = {}; (tm.statistics || []).forEach(x => s[x.name] = (x.displayValue !== undefined ? x.displayValue : x.value));
+    st.stats[tm.homeAway] = {corners: pick(s, ['wonCorners','cornerKicks','corners']), yellow: pick(s, ['yellowCards']), red: pick(s, ['redCards'])};
+  });
+  return st;
+}
+
+// Κρίση επιλογής: [κωδικός, κείμενο προόδου]. Ίδια λογική με το selector.settle_leg + live (sure/dead/ok/bad).
+// Χωρίς ζωντανά δεδομένα: εκτίμηση από την ώρα. ○ ΜΟΝΟ πριν την έναρξη· μετά ● (παίζεται) ή ◆ (τελείωσε, περιμένω αποτέλεσμα).
+const END_MIN = {football: 150, basketball: 180, nfl: 210};
+function byTime(l) {
+  const ko = l.ko ? Date.parse(l.ko) : NaN;
+  if (isNaN(ko) || Date.now() < ko) return ['pending', ''];
+  const end = ko + (END_MIN[l.sport] || 150) * 60000;
+  return Date.now() < end ? ['play', 'παίζεται'] : ['wait', 'τελείωσε · περιμένω αποτέλεσμα'];
+}
+function judge(l, st) {
+  const m = l.market, s = l.sel, L = l.line;
+  if (m === 'THROWINS' || m === 'PLAYER') return (l.res === 'won' || l.res === 'lost' || l.res === 'void') ? [l.res, ''] : (byTime(l)[0] === 'pending' ? ['pending', ''] : ['na', 'δεν παρακολουθείται live']);
+  if (!st) {
+    if (l.res === 'won' || l.res === 'lost' || l.res === 'void') return [l.res, l.sc ? l.sc[0] + '-' + l.sc[1] : ''];
+    return byTime(l);
+  }
+  if (st.state === 'pre') return byTime(l);
+  const h = st.hs, a = st.as, fin = st.state === 'post', sc = h + '-' + a;
+  const res = h > a ? '1' : (h === a ? 'X' : '2');
+  const tot = col => { const x = st.stats.home && st.stats.home[col], y = st.stats.away && st.stats.away[col]; return (x == null || y == null) ? null : x + y; };
+  const ou = (cur, what) => {
+    if (cur == null) return ['na', what + ': χωρίς στοιχεία'];
+    if (fin) { if (cur === L) return ['void', what + ' ' + cur]; return [((cur > L) === (s === 'OVER')) ? 'won' : 'lost', what + ' ' + cur]; }
+    if (s === 'OVER') return [cur > L ? 'sure' : 'ok', what + ' ' + cur + ' / ' + L];
+    return [cur > L ? 'dead' : 'ok', what + ' ' + cur + ' / κάτω από ' + L];
+  };
+  const now = (good) => fin ? [good ? 'won' : 'lost', sc] : [good ? 'ok' : 'bad', sc];
+  if (m === 'OU') return ou(h + a, 'γκολ');
+  if (m === 'TOTAL') return ou(h + a, 'πόντοι');
+  if (m === 'CORNERS') return ou(tot('corners'), 'κόρνερ');
+  if (m === 'CARDS') { const y = tot('yellow'), r = tot('red'); return ou(y == null ? null : y + 2 * (r || 0), 'κάρτες'); }
+  if (m === 'CORNERS_MORE') {
+    const x = st.stats.home && st.stats.home.corners, y = st.stats.away && st.stats.away.corners;
+    if (x == null || y == null) return ['na', 'κόρνερ: χωρίς στοιχεία'];
+    const good = x !== y && ((x > y) === (s === 'HOME'));
+    return [fin ? (good ? 'won' : 'lost') : (good ? 'ok' : 'bad'), 'κόρνερ ' + x + '-' + y];
+  }
+  if (m === 'BTTS') {
+    const both = h > 0 && a > 0;
+    if (fin) return [(both === (s === 'YES')) ? 'won' : 'lost', sc];
+    if (s === 'YES') return [both ? 'sure' : 'ok', sc];
+    return [both ? 'dead' : 'ok', sc];
+  }
+  if (m === '1X2') return now(res === s);
+  if (m === 'DC') return now(s.indexOf(res) >= 0);
+  if (m === 'ML') return fin ? [((h > a) === (s === 'HOME')) ? 'won' : 'lost', sc] : now(h !== a && ((h > a) === (s === 'HOME')));
+  if (m === 'SPREAD') { const v = (h - a) + L; if (fin && v === 0) return ['void', sc]; return now(v !== 0 && ((v > 0) === (s === 'HOME'))); }
+  return ['na', sc];
+}
+const grp = c => (c === 'won' || c === 'sure') ? 'w' : (c === 'lost' || c === 'dead') ? 'l' : (c === 'ok' || c === 'bad' || c === 'play') ? 'p' : (c === 'wait') ? 'q' : 'n';
+const IC = {won:'✅', lost:'❌', void:'↺', sure:'✅', dead:'❌', ok:'▲', bad:'▼', play:'●', wait:'◆', pending:'○', na:'–'};
+
+// Ποιοι αγώνες χρειάζονται ερώτηση: ΜΟΝΟ όσοι έχουν ήδη ξεκινήσει και δεν έχουν τελειώσει (όχι πριν την έναρξη, όχι μετά το τέλος).
+function neededEvents() {
+  const now = Date.now(), need = {};
+  legs.forEach(l => {
+    if (!trackable(l) || !l.ko) return;
+    const k = key(l), st = cache[k], ko = Date.parse(l.ko);
+    if (st && st.state === 'post') return;
+    if (now < ko) return;
+    if (now > ko + 4 * 3600 * 1000 && st) return;
+    if (!st && (l.res === 'won' || l.res === 'lost' || l.res === 'void')) return;                // ήδη κριμένο στη βάση: δεν ρωτάμε
+    need[k] = l;
+  });
+  return need;
+}
+function nextKickoff() {
+  const now = Date.now(); let best = null;
+  legs.forEach(l => { if (trackable(l) && l.ko) { const ko = Date.parse(l.ko), st = cache[key(l)]; if (ko > now && !(st && st.state === 'post') && (best === null || ko < best)) best = ko; } });
+  return best;
+}
+async function tick() {
+  if (document.visibilityState === 'hidden') return schedule();
+  const need = neededEvents(), keys = Object.keys(need);
+  if (keys.length) {
+    const results = await Promise.allSettled(keys.map(k => {
+      const l = need[k];
+      // ΧΩΡΙΣ επιπλέον επικεφαλίδες/επιλογές (π.χ. cache:'no-store'): αλλιώς ο browser στέλνει preflight και το ESPN το απορρίπτει
+      return fetchLeg(l).then(st => { cache[k] = st; });
+    }));
+    const bad = results.filter(r => r.status === 'rejected').length;
+    if (bad < keys.length) { browserOk = true; lastOk = new Date(); lastErr = bad ? bad + ' αγώνες δεν απάντησαν' : null; } else { lastErr = 'το ESPN δεν απαντά'; }
+  } else { lastOk = new Date(); lastErr = null; browserOk = true; }
+  onUpdate();
+  schedule();
+}
+function schedule() {
+  clearTimeout(timer);
+  let delay;
+  if (Object.keys(neededEvents()).length) delay = 120000;            // παίζεται αγώνας: κάθε 2 λεπτά
+  else { const nk = nextKickoff(); delay = nk ? Math.min(Math.max(nk - Date.now() + 5000, 5000), 600000) : 600000; }   // αλλιώς ξύπνημα στην επόμενη έναρξη
+  timer = setTimeout(tick, delay);
+}
+// Έλεγχος σύνδεσης: ρωτά ΜΙΑ φορά ένα ελαφρύ endpoint του ESPN, ώστε να ξέρουμε αν η συσκευή φτάνει εκεί (ποτέ cache:'no-store')
+function probe() {
+  return fetch(ESPN + 'basketball/nba/scoreboard').then(r => r.ok ? 'ok' : 'http ' + r.status).catch(e => 'δίκτυο/CORS');
+}
+function status() { return {lastOk, lastErr, browserOk, playing: Object.keys(neededEvents()).length, nk: nextKickoff()}; }
+function start(ls, cb) {
+  legs = ls; onUpdate = cb;
+  // Σπόρος: η κατάσταση που έγραψε ο server του bot στην τελευταία εκτέλεση (αν ο browser δεν φτάσει στο ESPN, δείχνουμε αυτή)
+  legs.forEach(l => { if (l.st && trackable(l)) cache[key(l)] = Object.assign({srv: true}, l.st); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
+  onUpdate(); tick();
+}
+function slipVerdict(codes) {
+  if (codes.some(c => c === 'lost' || c === 'dead')) return ['lost', '❌ ΔΕΝ ΠΕΡΑΣΕ'];
+  if (codes.every(c => c === 'won' || c === 'void')) return ['won', '✅ ΠΕΡΑΣΕ'];
+  if (codes.every(c => c === 'won' || c === 'void' || c === 'sure')) return ['won', '✅ Σχεδόν σίγουρο'];
+  if (codes.some(c => c === 'ok' || c === 'bad' || c === 'play')) return ['live', '● Παίζεται'];
+  if (codes.some(c => c === 'wait')) return ['wait', '◆ Περιμένω αποτελέσματα'];
+  if (codes.some(c => c === 'won' || c === 'sure')) return ['live', '▲ Σε εξέλιξη'];
+  return ['pending', '○ Δεν ξεκίνησε'];
+}
+return {start, probe, judge, parseSummary, cache, key, trackable, hhmm, esc, grp, IC, status, slipVerdict, byTime};
+})();
+</script>
+<script>
+(function(){
+const B = window.BetbotLive, esc = B.esc, IC = B.IC, grp = B.grp;
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const GEN = new Date(document.getElementById('data').dataset.gen);
+const genTxt = GEN.toLocaleTimeString('el-GR', {timeZone:'Europe/Athens', hour:'2-digit', minute:'2-digit', hour12:false});
+
+const slipVerdict = B.slipVerdict;
+function legRow(l, st, code, txt) {
+  const live = st && st.state === 'in', fin = st && st.state === 'post';
+  const score = st && st.state !== 'pre' ? '<span class="sc">' + st.hs + '-' + st.as + '</span> ' + (live ? '<span class="live">' + esc(st.clock) + '</span>' : (fin ? 'ΤΕΛΟΣ' : '')) : (l.sc ? '<span class="sc">' + l.sc[0] + '-' + l.sc[1] + '</span> ΤΕΛΟΣ' : '');
+  const when = code === 'pending' && l.ko ? B.hhmm(l.ko) + ' · ' : '';
+  const price = l.odds ? (l.fair ? '≥ ' : '@ ') + Number(l.odds).toFixed(2) : '';
+  return '<div class="leg"><div class="ic">' + IC[code] + '</div><div><b>' + esc(l.home) + ' – ' + esc(l.away) + '</b> ' + score +
+         '<div class="m">' + when + esc(l.label) + ' ' + price + '</div></div><div class="p ' + code + '">' + esc(txt) + '</div></div>';
+}
+function render() {
+  const app = document.getElementById('app');
+  const seen = {}, tot = {w: 0, l: 0, p: 0, q: 0, n: 0}, sl = {won: 0, lost: 0, live: 0, wait: 0, pending: 0}, byDay = {};
+  const TODAY = DATA.reduce((m, s) => s.day > m ? s.day : m, '');      // οι μετρητές πάνω-πάνω αφορούν ΜΟΝΟ τη σημερινή ημέρα
+  DATA.forEach(s => {
+    const codes = [], rows = [];
+    s.legs.forEach(l => {
+      l.fair = s.fair;
+      const st = B.trackable(l) ? B.cache[B.key(l)] : null;
+      const [code, txt] = B.judge(l, st);
+      codes.push(code); rows.push(legRow(l, st, code, txt));
+      const k = [l.eid || l.home, l.market, l.sel, l.line].join('|');
+      if (s.day === TODAY && !seen[k]) { seen[k] = 1; tot[grp(code)]++; }
+    });
+    const [v, vt] = slipVerdict(codes);
+    if (s.day === TODAY) sl[v]++;
+    const c = {w: 0, l: 0, p: 0, q: 0, n: 0}; codes.forEach(x => c[grp(x)]++);
+    const card = '<div class="card"><h3><span>' + esc(s.name) + ' <span class="tot">· ' + (s.fair ? 'ελάχιστη απόδοση ' : 'απόδοση ') + Number(s.odds).toFixed(2) + ' · εκτίμηση ' + Math.round((s.p || 0) * 100) + '%</span></span><span class="badge b-' + v + '">' + vt + '</span></h3>' +
+      '<div class="cnt">✅ <b>' + c.w + '</b> · ❌ <b>' + c.l + '</b> · ● <b>' + c.p + '</b> παίζονται · ◆ <b>' + c.q + '</b> περιμένω αποτέλεσμα · ○ <b>' + c.n + '</b> δεν ξεκίνησαν</div>' + rows.join('') + '</div>';
+    (byDay[s.day] = byDay[s.day] || []).push(card);
+  });
+  const days = Object.keys(byDay).sort().reverse(), today = days.length ? days[0] : '';
+  let out = '<div class="tiles">' +
+    '<div class="tile"><div class="k">Σήμερα: δελτία που πέρασαν</div><div class="v ok">✅ ' + sl.won + '</div></div>' +
+    '<div class="tile"><div class="k">Δελτία που ΔΕΝ πέρασαν</div><div class="v lost">❌ ' + sl.lost + '</div></div>' +
+    '<div class="tile"><div class="k">Παίζονται</div><div class="v live">● ' + sl.live + '</div></div>' +
+    '<div class="tile"><div class="k">Περιμένω αποτέλεσμα</div><div class="v n">◆ ' + sl.wait + '</div></div>' +
+    '<div class="tile"><div class="k">Δεν ξεκίνησαν</div><div class="v n">○ ' + sl.pending + '</div></div></div>' +
+    '<div class="tiles"><div class="tile"><div class="k">Επιλογές που βγήκαν</div><div class="v ok">✅ ' + tot.w + '</div></div>' +
+    '<div class="tile"><div class="k">Επιλογές που έχασαν</div><div class="v lost">❌ ' + tot.l + '</div></div>' +
+    '<div class="tile"><div class="k">Παίζονται τώρα</div><div class="v live">● ' + tot.p + '</div></div>' +
+    '<div class="tile"><div class="k">Περιμένω αποτέλεσμα</div><div class="v n">◆ ' + tot.q + '</div></div>' +
+    '<div class="tile"><div class="k">Δεν ξεκίνησαν</div><div class="v n">○ ' + tot.n + '</div></div></div>';
+  if (!DATA.length) out += '<div class="card n">Δεν υπάρχουν δελτία ακόμα. Δημιουργούνται στην πρωινή εκτέλεση.</div>';
+  days.forEach(d => { out += '<h2>' + (d === today ? 'Σήμερα' : 'Προηγούμενη μέρα (ακόμα σε εξέλιξη)') + ' · ' + d.slice(8, 10) + '/' + d.slice(5, 7) + '</h2>' + byDay[d].join(''); });
+  app.innerHTML = out;
+  const S = B.status(), stEl = document.getElementById('status');
+  const info = S.playing ? (S.playing + ' αγώνες παίζονται· ενημερώνεται κάθε 2 λεπτά') : (S.nk ? ('Δεν παίζεται κάτι τώρα· επόμενη έναρξη ' + B.hhmm(new Date(S.nk).toISOString())) : 'Δεν παίζεται κάτι τώρα');
+  stEl.textContent = S.browserOk ? ('▼ ' + info + (S.lastOk ? ' · τελευταία ενημέρωση ' + S.lastOk.toLocaleTimeString('el-GR') : '') + (S.lastErr ? ' · ! ' + S.lastErr : '')) :
+    (S.lastErr ? ('! Ο browser δεν μπόρεσε να ρωτήσει το ESPN (' + S.lastErr + ') — δείχνω ό,τι ήξερε το bot στην εκτέλεση των ' + genTxt + '. Ανανέωσε σε λίγο.') : 'Φόρτωση…');
+}
+// Νέα δελτία/δεδομένα από την τελευταία εκτέλεση του bot: κάθε 5' ελέγχουμε αν υπάρχει νεότερη έκδοση της σελίδας και ΜΟΝΟ τότε ανανεώνουμε
+async function checkNew() {
+  try {
+    const t = await (await fetch(location.pathname + '?t=' + Date.now())).text();
+    const m = t.match(/data-gen="([^"]+)"/);
+    if (m && m[1] !== document.getElementById('data').dataset.gen) location.reload();
+  } catch (e) { /* τοπικό αρχείο ή χωρίς δίκτυο: αγνοείται */ }
+}
+setInterval(checkNew, 5 * 60 * 1000);
+const all = []; DATA.forEach(s => s.legs.forEach(l => all.push(l)));
+B.start(all, render);
+B.probe().then(function(r){ var c = document.getElementById('espnchk'); if (c) c.innerHTML = r === 'ok' ? 'Σύνδεση με ESPN από τη συσκευή σου: ✅ λειτουργεί' :
+  'Σύνδεση με ESPN από τη συσκευή σου: ! δεν απαντά (' + r + ')'; });
+window.__betbot = {judge: B.judge, parseSummary: B.parseSummary, cache: B.cache, DATA};
+})();
+</script></body></html>

@@ -1,0 +1,48 @@
+name: sync-to-olatalive2
+# Ο κώδικας γράφεται εδώ (kostmarga/Betbot, private) και περνάει αυτόματα στο
+# olatalive2/Betbot, όπου τρέχουν ΟΛΑ τα workflows, τα δεδομένα και το Pages.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-to-olatalive2
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'kostmarga/Betbot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Copy code to olatalive2/Betbot
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SYNC_TOKEN" || { echo "SYNC_TOKEN λείπει"; exit 1; }
+          git clone --quiet "https://x-access-token:${SYNC_TOKEN}@github.com/olatalive2/Betbot.git" dst
+          # Τα παραγόμενα αρχεία (docs/ από τα Actions) ΔΕΝ πειράζονται, εκτός από τις αναλύσεις.
+          rsync -a --delete \
+            --exclude='.git/' --exclude='/docs/' --exclude='/data/' \
+            --exclude='/.github/workflows/sync-to-olatalive2.yml' \
+            src/ dst/
+          mkdir -p dst/docs
+          for f in daily_review.md stoiximan_counts_test.txt; do
+            [ -f "src/docs/$f" ] && cp "src/docs/$f" "dst/docs/$f" || true
+          done
+          cd dst
+          git config user.name  "betbot-sync"
+          git config user.email "betbot-sync@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Καμία αλλαγή."; exit 0; fi
+          git commit -q -m "sync from kostmarga/Betbot@${GITHUB_SHA::7}"
+          for i in 1 2 3 4; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase --quiet origin main || true
+            sleep $((i*5))
+          done
+          exit 1

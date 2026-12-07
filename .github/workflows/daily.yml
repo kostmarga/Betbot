@@ -1,0 +1,116 @@
+# BetBot – καθημερινή εκτέλεση στο GitHub Actions (δωρεάν). 5 προγραμματισμένες εκτελέσεις την ημέρα (αίτημα χρήστη 4/12/2026), ώρες UTC
+# (Ελλάδα = UTC+2 χειμώνα· το καλοκαίρι, UTC+3, οι ώρες Ελλάδας μετατοπίζονται +1):
+#   04:47 UTC = 06:47  ΠΡΩΙ      αγώνες της ημέρας + πρωινά δελτία (☀️)
+#   07:07 UTC = 09:07  ΠΡΩΙ      τα κύρια δελτία της ημέρας (βγαίνουν από τις 09:00, βλ. slip.main_from_hour)
+#   12:17 UTC = 14:17  ΜΕΣΗΜΕΡΙ  φρέσκα αποτελέσματα, αποδόσεις, κινήσεις
+#   17:17 UTC = 19:17  ΒΡΑΔΥ     ενδεκάδες + τελευταίες αποδόσεις πριν τους βραδινούς αγώνες
+#   21:47 UTC = 23:47  ΒΡΑΔΥ     αποτελέσματα βραδινών αγώνων
+# Επιπλέον, ο «φύλακας» του live.yml ξεκινά ένα daily όταν: δεν έχει τρέξει καθόλου σήμερα, ή τελείωσαν αγώνες δελτίων και τα
+# αποτελέσματα δεν έχουν μπει (betbot/freshness.py), όχι πιο συχνά από μία φορά ανά 45'. Έτσι αν το GitHub χάσει/καθυστερήσει
+# κάποιο προγραμματισμένο, καλύπτεται. Αποφεύγουμε τα :00 και :30 (ώρες αιχμής του GitHub).
+# Το δελτίο κλειδώνει στην ΠΡΩΤΗ εκτέλεση που πετυχαίνει, οι επόμενες ανανεώνουν δεδομένα/αποτελέσματα (save_slip keep_first).
+name: BetBot daily
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+    - cron: "7 7 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 17 * * *"
+    - cron: "47 21 * * *"
+  workflow_dispatch: {}          # κουμπί «Run workflow» για χειροκίνητη εκτέλεση
+
+permissions:
+  contents: write                # για να αποθηκεύει τη βάση και τη σελίδα πίσω στο repo
+
+concurrency:
+  group: betbot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150         # η 1η εκτέλεση κατεβάζει ιστορικό (~1 ώρα)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Φόρτωση βάσης (branch data)
+        run: |
+          # Η βάση ζει στο branch "data" (1 commit που ξαναγράφεται) ώστε το repo να μη φουσκώνει.
+          # Πρώτη φορά: χρησιμοποιείται η αρχική βάση που υπάρχει στο main.
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            # από 5/12/2026 η βάση αποθηκεύεται συμπιεσμένη (.gz, ~5× μικρότερη)· το όριο της GitHub είναι 100 MB ανά αρχείο
+            if git cat-file -e FETCH_HEAD:data/betbot.sqlite.gz 2>/dev/null; then
+              git show FETCH_HEAD:data/betbot.sqlite.gz | gunzip > data/betbot.sqlite
+            else
+              git show FETCH_HEAD:data/betbot.sqlite > data/betbot.sqlite
+            fi
+          else
+            echo "Δεν υπάρχει ακόμα branch data – χρήση της αρχικής βάσης"
+          fi
+          git update-index --skip-worktree data/betbot.sqlite   # να μην μπλέκει στα commit/pull του main
+
+      - name: Εκτέλεση BetBot
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          ODDS_API_KEY_2: ${{ secrets.ODDS_API_KEY_2 }}     # δεύτερος λογαριασμός The Odds API (προαιρετικό)
+          ODDS_API_KEY_2_TEMPMAIL: ${{ secrets.ODDS_API_KEY_2_TEMPMAIL }}     # ίδιος δεύτερος λογαριασμός, με το όνομα που διάλεξε ο χρήστης
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          ODDSPAPI_KEY_2_TEMPMAIL: ${{ secrets.ODDSPAPI_KEY_2_TEMPMAIL }}
+          ODDSPAPI_KEY_2: ${{ secrets.ODDSPAPI_KEY_2 }}     # δεύτερος λογαριασμός OddsPapi (προαιρετικό): χρησιμοποιείται όταν το πρώτο φτάσει στο όριο
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          PAGE_URL: ${{ vars.PAGE_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}     # ειδοποιήσεις push για νέα δελτία (ntfy.sh)· προαιρετικό — βλ. README
+        run: python main.py
+
+      - name: Αντίγραφο βάσης (πριν από οποιαδήποτε εντολή git)
+        if: always()
+        run: cp data/betbot.sqlite "$RUNNER_TEMP/betbot.sqlite"
+
+      - name: Αποθήκευση σελίδας στο main
+        if: always()
+        run: |
+          git config user.name "betbot"
+          git config user.email "betbot@users.noreply.github.com"
+          git add docs/ || true
+          git commit -m "BetBot $(date -u +%Y-%m-%dT%H:%M)Z" || echo "Τίποτα νέο"
+          # Αν άλλη εκτέλεση (ή το live) έγραψε στο main στο μεταξύ: ξανά-βάζουμε το δικό μας commit πάνω στο νεότερο main.
+          # Οι σελίδες docs/ είναι παραγόμενες -> σε σύγκρουση κερδίζει η καινούργια (-X theirs = το δικό μας commit).
+          for i in 1 2 3; do
+            git fetch -q origin main
+            if git rebase -q -X theirs origin/main && git push -q origin HEAD:main; then echo "Σελίδα αποθηκεύτηκε"; break; fi
+            git rebase --abort 2>/dev/null || true
+            echo "Προσπάθεια $i απέτυχε, ξανά σε 5s"; sleep 5
+          done
+
+      - name: Αποθήκευση βάσης (branch data, 1 commit)
+        if: always()
+        run: |
+          git rebase --abort 2>/dev/null || true      # η βάση αποθηκεύεται ΑΝΕΞΑΡΤΗΤΑ από το αν πέτυχε το push της σελίδας
+          git update-index --no-skip-worktree data/betbot.sqlite
+          git checkout -q --orphan data-tmp
+          git rm -rf -q --cached . || true
+          git clean -fdxq
+          mkdir -p data && gzip -9 -c "$RUNNER_TEMP/betbot.sqlite" > data/betbot.sqlite.gz
+          ls -l data/betbot.sqlite.gz
+          git add -f data/betbot.sqlite.gz
+          git commit -q -m "Βάση $(date -u +%Y-%m-%dT%H:%M)Z"
+          git push -f origin data-tmp:data
+      - name: Ειδοποίηση αποτυχίας (ntfy, προαιρετικό)
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            curl -s -m 20 -H "Title: BetBot: αποτυχία εκτέλεσης" -H "Tags: rotating_light" -H "Priority: 4" -d "Το daily workflow απέτυχε. Έλεγξε τα logs στο GitHub Actions." "https://ntfy.sh/$NTFY_TOPIC" >/dev/null || true
+          fi

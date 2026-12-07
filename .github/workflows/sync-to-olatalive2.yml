@@ -23,7 +23,7 @@ jobs:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$SYNC_TOKEN" || { echo "SYNC_TOKEN λείπει"; exit 1; }
+          if [ -z "$SYNC_TOKEN" ]; then echo "::warning::SYNC_TOKEN λείπει - παράλειψη συγχρονισμού"; exit 0; fi
           git clone --quiet "https://x-access-token:${SYNC_TOKEN}@github.com/olatalive2/Betbot.git" dst
           # Τα παραγόμενα αρχεία (docs/ από τα Actions) ΔΕΝ πειράζονται, εκτός από τις αναλύσεις.
           rsync -a --delete \

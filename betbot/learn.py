@@ -30,6 +30,9 @@ def features(l) -> list:
     """Τα χαρακτηριστικά ενός σκέλους στα οποία μαθαίνουμε διορθώσεις: (είδος, τιμή)."""
     p = l.get("p_base") or l.get("p") or 0.5
     out = [("Γενικά", "όλα τα σκέλη"), ("Αγορά", _grp(l)), ("Λίγκα", l.get("league_name") or l.get("league") or ""), ("Πιθανότητα", _pband(p))]
+    lg_ = l.get("league_name") or l.get("league") or ""
+    if lg_:
+        out.append(("Αγορά×Λίγκα", f"{_grp(l)} · {lg_}"))          # 07/12/2026: πιάνει «ψιλολάθη» τύπου Over γκολ στη Ligue 1· αργή, συρρικνωμένη διόρθωση
     if [x for x in (l.get("warnings") or []) if x]:
         out.append(("Προειδοποίηση", "είχε"))
     return [(a, b) for a, b in out if b]
@@ -72,8 +75,14 @@ def build_table(db, cfg) -> dict:
         sd = math.sqrt(var)
         z = (w - e) / sd if sd else 0.0
         adj = 0.0
-        if n >= min_n and abs(z) >= min_z:
-            adj = (w - e) / (n + k0)          # μονάδες πιθανότητας, συρρικνωμένη προς το 0
+        seg = f[0] == "Αγορά×Λίγκα"
+        mn = int(c.get("seg_min_n", 8)) if seg else min_n
+        mz = float(c.get("seg_min_abs_z", 1.5)) if seg else min_z
+        kk = float(c.get("seg_prior_n", 30)) if seg else k0
+        if n >= mn and abs(z) >= mz:
+            adj = (w - e) / (n + kk)          # μονάδες πιθανότητας, συρρικνωμένη προς το 0
+            if seg:
+                adj = min(adj, 0.0)           # τα «Αγορά×Λίγκα» μόνο μειώνουν (πιο safe)· δεν φουσκώνουν ποτέ πιθανότητες
         table[f] = {"n": n, "w": int(w), "e": round(e, 1), "z": round(z, 1), "adj": adj, "roi": (pl / n) if n else 0.0}
     return table
 

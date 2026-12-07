@@ -426,7 +426,7 @@ def build_candidates(db, cfg, models, now):
             edge += timedelta(days=1)
         horizon = min(horizon, edge)
     upcoming = [m for m in db.matches(status="scheduled", since=iso(now + timedelta(minutes=20)),
-                                      until=iso(horizon)) if m["league"] in leagues]
+                                      until=iso(horizon)) if m["league"] in leagues and not leagues[m["league"]].get("scout")]   # scout: μόνο καταγραφή ιστορικού, ΔΕΝ μπαίνει σε δελτία
     b = sel_cfg["market_blend"]
     b_fb = sel_cfg.get("market_blend_football", b)    # ποδόσφαιρο: backtest -> βάρος μοντέλου 0
     avoid = sel_cfg.get("avoid") or []

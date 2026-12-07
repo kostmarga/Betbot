@@ -105,6 +105,17 @@ leagues:
   - {id: BRA,  name: Brasileirão,         sport: football, espn: bra.1, fdco_new: BRA}
   - {id: MEX,  name: Liga MX,             sport: football, espn: mex.1, fdco_new: MEX}
   - {id: JPN,  name: J1 League,           sport: football, espn: jpn.1, fdco_new: JPN}
+  # --- ΚΑΤΑΓΡΑΦΗ ΙΣΤΟΡΙΚΟΥ (scout, 08/12/2026): αυτές οι λίγκες μαζεύουν αγώνες/αποτελέσματα/κόρνερ/κάρτες από ESPN, αλλά ΔΕΝ μπαίνουν σε δελτία (scout: true).
+  #     Ο καθημερινός έλεγχος (trigger) κρίνει με νούμερα ποια αξίζει να παίξουμε (≥30 σκέλη, νίκες ≥ αναμενόμενες, ROI καλύτερο)· τότε αφαιρείται το scout.
+  #     Επιλογή: λίγκες ΕΝΕΡΓΕΣ τον Δεκέμβριο με δεδομένα ESPN. Αυστρία/Δανία/Αργεντινή είχαν αρνητικό ROI στο 1Χ2 backtest· ξαναελέγχονται για Over/κόρνερ/κάρτες.
+  - {id: AUT,  name: Austrian Bundesliga, sport: football, espn: aut.1, scout: true}
+  - {id: DEN,  name: Superliga (Δανία),   sport: football, espn: den.1, scout: true}
+  - {id: ARG,  name: Liga Profesional,    sport: football, espn: arg.1, scout: true}
+  - {id: NED2, name: Eerste Divisie,      sport: football, espn: ned.2, scout: true}
+  - {id: SCO2, name: Scottish Championship, sport: football, espn: sco.2, scout: true}
+  - {id: ENG5, name: National League,     sport: football, espn: eng.5, scout: true}
+  - {id: KSA,  name: Saudi Pro League,    sport: football, espn: ksa.1, scout: true}
+  - {id: AUS,  name: A-League,            sport: football, espn: aus.1, scout: true}
   - {id: NBA, oddspapi: 132,  name: NBA,               sport: basketball, espn: nba,              odds_api: basketball_nba}
   - {id: EL, oddspapi: 138,   name: Euroleague,        sport: basketball, euroleague: E,          odds_api: basketball_euroleague}
   - {id: NFL, oddspapi: 31,  name: NFL,               sport: nfl,        espn: nfl}   # ΜΟΝΟ ML/spread/totals από ESPN (DraftKings)· backtest: docs/nfl_backtest.txt

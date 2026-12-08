@@ -378,6 +378,7 @@ function update() {
   });
   const line = document.querySelector('#daysum .line');
   if (line && document.querySelector('.chip[data-chip]')) line.innerHTML = 'Σήμερα: <b class="ok">✅ ' + tally.won + '</b> πέρασαν · <b class="ko">❌ ' + tally.lost + '</b> δεν πέρασαν · ⚽ <b>' + tally.live + '</b> παίζονται · 🏁 <b>' + tally.wait + '</b> περιμένω αποτέλεσμα · ⏳ <b>' + tally.pending + '</b> δεν ξεκίνησαν';
+  if (window.__calRefresh) window.__calRefresh();
   // γραμμή κατάστασης (μόνο όταν έχει νόημα): τι συμβαίνει αυτή τη στιγμή και αν ο browser φτάνει στο ESPN
   const S = B.status(), ls = document.getElementById('livestat'); if (!ls) return;
   const link = ' <a href="https://github.com/olatalive2/Betbot/actions/workflows/daily.yml"><b>Ανανέωση αποτελεσμάτων →</b></a>';
@@ -386,7 +387,7 @@ function update() {
   else if (tally.wait) ls.innerHTML = blocked ? ('⚠️ Δεν μπόρεσα να φέρω τα τελικά αποτελέσματα από τη συσκευή σου. Δείχνω ό,τι ήξερε το bot στην τελευταία εκτέλεση.' + link) : '🏁 Περιμένω τα τελικά αποτελέσματα· ελέγχω κάθε 2 λεπτά.';
   else ls.textContent = '';
 }
-const legs = rows.map(r => r.leg);
+const legs = rows.map(r => r.leg).concat(window.__calLegs ? window.__calLegs() : []);   // + αγώνες του ημερολογίου (σκορ live χωρίς να ανοίξεις τα δελτία)
 if (legs.length) B.start(legs, update); else update();
 // Αυτοέλεγχος: φτάνει η συσκευή σου στο ESPN; (μία ερώτηση κατά το άνοιγμα)
 (function(){ var c = document.getElementById('espnchk'); if (!c) return;
@@ -1195,7 +1196,31 @@ CAL_JS = """
     document.getElementById('cnext').onclick=function(){cur.setMonth(cur.getMonth()+1);draw();};
     Array.prototype.forEach.call(box.querySelectorAll('.cd.has'),function(b){b.onclick=function(){show(b.getAttribute('data-d'));};});
   }
+  // Ώρα έναρξης (πριν το ματς) και live σκορ/λεπτό (όσο παίζεται) μέσα στο ημερολόγιο· ο browser ρωτά το ESPN ΜΟΝΟ για αγώνες που παίζονται (BetbotLive).
+  var DAYN=['Κυριακή','Δευτέρα','Τρίτη','Τετάρτη','Πέμπτη','Παρασκευή','Σάββατο'];
+  function athDay(t){return new Date(t).toLocaleDateString('en-CA',{timeZone:'Europe/Athens'});}
+  function whenTxt(iso){
+    var t=Date.parse(iso); if(isNaN(t)) return '';
+    var hh=new Date(t).toLocaleTimeString('el-GR',{timeZone:'Europe/Athens',hour:'2-digit',minute:'2-digit',hour12:false});
+    var dk=athDay(t), tk=athDay(Date.now()), tm=athDay(Date.now()+864e5), p=dk.split('-');
+    var wd=DAYN[new Date(p[0],p[1]-1,p[2]).getDay()], dm=p[2]+'/'+p[1];
+    var lab=dk===tk?'Σήμερα':dk===tm?'Αύριο':wd+' '+dm;
+    return (dk===tk||dk===tm?lab+' '+wd+' '+dm:lab)+' · '+hh;
+  }
+  function legWhen(l){
+    var B=window.BetbotLive, st=null;
+    if(B&&l.eid&&l.lg){var lg={eid:l.eid,lg:l.lg,sport:l.sp};try{st=B.trackable(lg)?B.cache[B.key(lg)]:null;}catch(e){st=null;}}
+    var ko=Date.parse(l.ko), now=Date.now();
+    if(st&&st.state==='in')return {ic:'⚽',sc:st.hs+'-'+st.as,t:(st.clock||'παίζεται'),live:true};
+    if(st&&st.state==='post')return {sc:st.hs+'-'+st.as,t:'ΤΕΛΟΣ'};
+    if(l.sc)return {sc:l.sc,t:'ΤΕΛΟΣ'};
+    if(!isNaN(ko)&&now<ko)return {ic:'⏳',sc:'',t:'🕒 '+whenTxt(l.ko)};
+    if(!isNaN(ko)&&now<ko+150*60000)return {ic:'⚽',sc:'',t:'παίζεται · '+whenTxt(l.ko)};
+    return {sc:'',t:isNaN(ko)?'':whenTxt(l.ko)};
+  }
+  var shownKey=null;
   function show(k,keep){
+    shownKey=k;
     var a=D[k]||[],c=cnt(k),h='<h4>'+k.split('-').reverse().join('/')+'</h4><p class="muted">'+c.n+(c.n===1?' δελτίο':' δελτία')+' · '+c.w+' ✅ · '+c.l+' ❌'+(c.o?' · '+c.o+' σε εξέλιξη':'')+(c.v?' · '+c.v+' άκυρα':'')+'</p>';
     var FL=[['all','Όλα ('+c.n+')'],['won','✅ Κερδισμένα ('+c.w+')'],['lost','❌ Χαμένα ('+c.l+')'],['open','⏳ Σε εξέλιξη ('+c.o+')']];
     h+='<div class="calflt">'+FL.map(function(x){return '<button type="button" data-f="'+x[0]+'" aria-pressed="'+(flt===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
@@ -1208,7 +1233,7 @@ CAL_JS = """
       var g=isM(s)?'m':'r'; if(g!==grp){grp=g; if(shown.some(isM)&&shown.some(function(x){return !isM(x);}))h+='<h4 style="margin:14px 2px 4px">'+(g==='m'?'☀️ Πρωινά δελτία':'Υπόλοιπης ημέρας')+'</h4>';}
       var v={won:'<span class="ok">✅ ΠΕΡΑΣΕ</span>',lost:'<span class="ko">❌ ΔΕΝ ΠΕΡΑΣΕ</span>',void:'↩️ Άκυρο'}[s.s]||'⏳ Σε εξέλιξη';
       h+='<div class="card"><b>'+esc(s.n)+'</b> · '+v+'<div class="muted">'+(s.f?'ελάχιστη απόδοση ':'απόδοση ')+s.o.toFixed(2)+' · εκτιμώμενη πιθανότητα '+(s.p>=0.1?Math.round(s.p*100)+'%':(s.p*100).toFixed(1)+'%')+' (1 στις '+Math.round(1/s.p)+')</div>';
-      s.L.forEach(function(l){h+='<div class="tk"><span class="ic">'+(IC[l.r]||'⏳')+'</span><div><b>'+esc(l.h)+' – '+esc(l.a)+'</b> <span class="sc">'+esc(l.sc)+'</span><div class="muted">'+esc(l.lb)+(l.o?' @ '+Number(l.o).toFixed(2):'')+'</div></div></div>';});
+      s.L.forEach(function(l){var w=legWhen(l);h+='<div class="tk"><span class="ic">'+(w.ic||IC[l.r]||'⏳')+'</span><div><b>'+esc(l.h)+' – '+esc(l.a)+'</b> <span class="sc">'+esc(w.sc||l.sc)+'</span>'+(w.t?' <span class="'+(w.live?'live':'muted')+'">'+esc(w.t)+'</span>':'')+'<div class="muted">'+esc(l.lb)+(l.o?' @ '+Number(l.o).toFixed(2):'')+'</div></div></div>';});
       var t=s.n+' · '+(s.f?'ελάχιστη απόδοση ':'απόδοση ')+s.o.toFixed(2)+' · πιθανότητα '+(s.p>=0.1?Math.round(s.p*100)+'%':(s.p*100).toFixed(1)+'%')+' (1 στις '+Math.round(1/s.p)+')';
       s.L.forEach(function(l){t+='\\n'+l.h+' – '+l.a+': '+l.lb+(l.o?' @ '+Number(l.o).toFixed(2):'');});
       h+='<button type="button" class="copybtn" data-copy="'+esc(t)+'">Αντιγραφή δελτίου</button>'+(s.f?window.BetbotOdds.row(s):'')+'</div>';});
@@ -1217,17 +1242,28 @@ CAL_JS = """
     if(!keep)out.scrollIntoView({behavior:'smooth',block:'nearest'});
   }
   draw(); if(last) show(last);
+  // Η κύρια σελίδα καλεί αυτή τη συνάρτηση σε κάθε live ενημέρωση ESPN· δεν ξαναζωγραφίζει όσο πληκτρολογείς απόδοση.
+  window.__calRefresh=function(){var ae=document.activeElement;if(shownKey&&!(ae&&out.contains(ae)&&ae.tagName==='INPUT'))show(shownKey,true);};
+  window.__calLegs=function(){var o=[],since=Date.now()-6*3600000;Object.keys(D).forEach(function(k){D[k].forEach(function(s){s.L.forEach(function(l){
+    if(!l.eid||!l.lg||!l.ko||Date.parse(l.ko)<since)return;
+    o.push({eid:l.eid,lg:l.lg,sport:l.sp,market:l.mk,sel:l.sel,line:l.ln,ko:l.ko,res:(l.r==='open'?null:l.r),sc:null,fair:false});});});});return o;};
   window.BetbotOdds.pull();
 })();
 """
 
 
-def _calendar_html(st) -> str:
+def _calendar_html(st, lgmap=None) -> str:
     """📆 Ημερολόγιο: πατάς μια μέρα και βλέπεις όλα τα δελτία της με ✅/❌ ανά αγώνα."""
     if not st or not st.get("calendar"):
         return ""
     import json
-    data = json.dumps(st["calendar"], ensure_ascii=False).replace("</", "<\\/")
+    cal = st["calendar"]
+    for sl in (x for day in cal.values() for x in day):          # id αγώνα ESPN + λίγκα για το live σκορ (όπως στα δελτία της κύριας σελίδας)
+        for l in sl["L"]:
+            mid = l.get("mid") or ""
+            l["eid"] = mid[5:] if mid.startswith("espn:") else (mid[11:] if mid.startswith("euroleague:") else None)
+            l["lg"] = "EL" if mid.startswith("euroleague:") else (lgmap or {}).get(l.get("lgid"))
+    data = json.dumps(cal, ensure_ascii=False).replace("</", "<\\/")
     return ("<div class='card'><h3>📆 Ημερολόγιο: δες οποιαδήποτε μέρα</h3><p class='muted'>Πάτα μια μέρα για να δεις τι είχαμε προτείνει και "
             "τι πέρασε. ✅ = δελτία που πέρασαν, ❌ = που δεν πέρασαν, ⏳ = σε εξέλιξη. Περιλαμβάνει και τα επίπεδα ρίσκου.</p>"
             "<div id='cal'></div></div><div id='calday'></div>"
@@ -1955,7 +1991,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     sec["analysis"] = _analysis_html(P, cfg, paper, st, goals, clv, _details)
     sec["live"] = _live_html(inplay)
     sec["builder"] = _builder_html((st or {}).get("builder"), (st or {}).get("builder_sum"), cfg)
-    sec["calendar"] = _calendar_html(st) or "<div class='card'><p class='muted'>Το ημερολόγιο θα γεμίσει με τα πρώτα δελτία.</p></div>"
+    sec["calendar"] = _calendar_html(st, tctx["lgmap"]) or "<div class='card'><p class='muted'>Το ημερολόγιο θα γεμίσει με τα πρώτα δελτία.</p></div>"
 
     # ⚙️ Πηγές + κανόνες
     rr = cfg["rules"]

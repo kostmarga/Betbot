@@ -85,7 +85,10 @@ def calendar_data(db, slips, tz, names, today, days=150):
                 ms[mid] = (m["home_score"], m["away_score"]) if m and m["home_score"] is not None else None
             sc = ms[mid]
             legs.append({"h": l["home"], "a": l["away"], "lb": str(l.get("label") or ""), "o": l.get("odds"),
-                         "r": l.get("result") or "open", "sc": f"{sc[0]}-{sc[1]}" if sc else ""})
+                         "r": l.get("result") or "open", "sc": f"{sc[0]}-{sc[1]}" if sc else "",
+                         # για ώρα έναρξης και live σκορ στο ημερολόγιο (ίδια πεδία με τα σκέλη της κύριας σελίδας)
+                         "ko": l.get("kickoff"), "mid": mid, "sp": l.get("sport"), "lgid": l.get("league"),
+                         "mk": l.get("market"), "sel": l.get("selection"), "ln": l.get("line")})
         name = names[base] + ("" if tier == "balanced" else " · " + TIER_NAME[tier])
         sid = str(s["slip_id"])
         if "+" in sid.split("#")[-1]:

@@ -60,6 +60,54 @@ def summary_by_list(slips):
     return out
 
 
+_PSTAT = {"SOT": ("sot", "τελικές στο εστιασμένο"), "SHOTS": ("shots", "τελικές"), "FOULS": ("fouls", "φάουλ"),
+          "CARD": ("yellow", "κίτρινες"), "GOAL": ("goals", "γκολ")}
+
+
+def leg_actual(db, l, m) -> str:
+    """Τι έγινε ΠΡΑΓΜΑΤΙΚΑ σε μια επιλογή (κόρνερ, κάρτες, παίκτης…), ώστε να μη χρειάζεται τρίτη εφαρμογή. '' αν δεν έχουμε στοιχεία."""
+    try:
+        if not m or m["home_score"] is None:
+            return ""
+        mk, sel, L, mid = l.get("market"), str(l.get("selection") or ""), l.get("line"), l["match_id"]
+        want = lambda s: f"{'Over' if s == 'OVER' else 'Under'} {L:g}"
+        if mk in ("OU", "TOTAL"):
+            return f"{'Γκολ' if mk == 'OU' else 'Πόντοι'}: {m['home_score'] + m['away_score']} · ήθελε {want(sel)}"
+        if mk in ("CORNERS", "CARDS", "THROWINS", "CORNERS_MORE"):
+            ts = db.team_stats_for_match(mid)
+            col = {"CORNERS": "corners", "CORNERS_MORE": "corners", "CARDS": "yellow", "THROWINS": "throw_ins"}[mk]
+            hv = next((r[col] for r in ts if r["is_home"] == 1), None)
+            av = next((r[col] for r in ts if r["is_home"] == 0), None)
+            if hv is None or av is None:
+                return ""
+            if mk == "CORNERS_MORE":
+                return f"Κόρνερ: {l.get('home')} {hv} – {av} {l.get('away')}"
+            if mk == "CORNERS":
+                return f"Έγιναν {hv + av} κόρνερ ({hv}+{av}) · ήθελε {want(sel)}"
+            if mk == "THROWINS":
+                return f"Έγιναν {hv + av} πλάγια ({hv}+{av}) · ήθελε {want(sel)}"
+            hr = next((r["red"] or 0 for r in ts if r["is_home"] == 1), 0)
+            ar = next((r["red"] or 0 for r in ts if r["is_home"] == 0), 0)
+            pts = hv + av + 2 * (hr + ar)
+            return f"Πόντοι καρτών: {pts} ({hv + av} κίτρινες + {hr + ar} κόκκινες × 2) · ήθελε {want(sel)}"
+        if mk == "PLAYER":
+            player, prop = sel.split("|")
+            col, nm = _PSTAT[prop]
+            rows = [r for r in db.player_stats_for_event(mid) if r["player"] == player]
+            if not rows or rows[0][col] is None:
+                return f"{player}: δεν βρέθηκε στα στατιστικά του αγώνα (συνήθως δεν έπαιξε)"
+            return f"{player}: {rows[0][col]:g} {nm} · ήθελε {L:g}+"
+        if mk == "PTS":
+            side, player = sel.split("|", 1)
+            r = db.conn.execute("SELECT points FROM nba_box WHERE match_id=? AND player=?", (mid, player)).fetchone()
+            if not r or r[0] is None:
+                return ""
+            return f"{player}: {r[0]:g} πόντοι · ήθελε {want(side)}"
+    except Exception:
+        return ""
+    return ""
+
+
 def calendar_data(db, slips, tz, names, today, days=150):
     """Όλα τα δελτία (και των επιπέδων ρίσκου) ανά ημέρα για το ημερολόγιο της σελίδας: {YYYY-MM-DD: [δελτίο]}."""
     from .paper import SUFFIX, TIER_NAME
@@ -86,6 +134,7 @@ def calendar_data(db, slips, tz, names, today, days=150):
             sc = ms[mid]
             legs.append({"h": l["home"], "a": l["away"], "lb": str(l.get("label") or ""), "o": l.get("odds"),
                          "r": l.get("result") or "open", "sc": f"{sc[0]}-{sc[1]}" if sc else "",
+                         "act": leg_actual(db, l, db.get_match(mid)) if sc else "",
                          # για ώρα έναρξης και live σκορ στο ημερολόγιο (ίδια πεδία με τα σκέλη της κύριας σελίδας)
                          "ko": l.get("kickoff"), "mid": mid, "sp": l.get("sport"), "lgid": l.get("league"),
                          "mk": l.get("market"), "sel": l.get("selection"), "ln": l.get("line")})
@@ -237,7 +286,9 @@ def build(db, cfg, now):
         import logging
         logging.getLogger("betbot").warning("Weekly: %s", e)
         wk = None
-    return {"weekly": wk, "overall": overall, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
+    cal = calendar_data(db, db.slips(), tz, {**NAMES, "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "throw_ins": "↔️ Πλάγια", "players": "👤 Παίκτες"}, today)
+    acts = {f"{l['mid']}|{l['mk']}|{l['sel']}|{l['ln']}": l["act"] for day in cal.values() for sl in day for l in sl["L"] if l.get("act")}
+    return {"weekly": wk, "overall": overall, "acts": acts, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
             "grid": day_grid(slips, tz, today), "legs": leg_stats(slips), "today": today, "n_slips": len(slips), "today_slips": todays, "today_extra": today_extra,
-            "calendar": calendar_data(db, db.slips(), tz, {**NAMES, "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "throw_ins": "↔️ Πλάγια", "players": "👤 Παίκτες"}, today),
+            "calendar": cal,
             "recent": [s for s in sorted(slips, key=lambda s: s["created_at"], reverse=True) if _day(s, tz) < today][:60]}

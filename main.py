@@ -744,6 +744,15 @@ def main(argv=None):
     except Exception as e:     # τα στατιστικά δεν πρέπει να ρίχνουν τη σελίδα
         log.warning("Στατιστικά: %s", e)
         st = None
+    try:                       # 🔔 αλλαγές (διαιτητής, απουσίες, απόδοση) σε αγώνες ανοιχτών δελτίων από την προηγούμενη εκτέλεση
+        from betbot import changes as changes_mod
+        found = changes_mod.detect(db, now)
+        if found:
+            log.info("Αλλαγές σε αγώνες δελτίων: %s", "; ".join(f"{c['title']}: {c['detail']}" for c in found)[:600])
+        if st is not None:
+            st["changes"] = changes_mod.recent(db, now)
+    except Exception as e:     # η ανίχνευση αλλαγών δεν πρέπει να ρίχνει τη σελίδα
+        log.warning("Αλλαγές: %s", e)
     try:
         paper = paper_mod.build(db, cfg, now)
     except Exception as e:     # το paper trading δεν πρέπει να ρίχνει τη σελίδα

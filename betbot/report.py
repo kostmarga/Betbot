@@ -159,6 +159,7 @@ class Page:
             mv_cell = f"<span class='mv {'dn' if mv['pct'] < 0 else 'up'}' title='{mv['open']:.2f} → {mv['now']:.2f}'>" \
                       f"{arrow}{abs(mv['pct']) * 100:.0f}%</span>"
         warn = "".join(f"<div class='wr'>⚠️ {E(w)}</div>" for w in c.get("warnings", []))
+        warn += "".join(f"<div class='wr'>🔔 {E(w)}</div>" for w in c.get("changes", []))
         why = "".join(f"<li>{E(w)}</li>" for w in c.get("why", []))
         whyline = f"<div class='whyline'>{E(c['why'][0])}</div>" if c.get("why") else ""
         if c.get("verdict"):
@@ -175,7 +176,7 @@ class Page:
             tk = f"<span class='tk' data-c='{_code}'>{ic}</span> "
             scr = f"<div class='scr'>{E(txt)}</div>"
             if c.get("eid") and c.get("lg"):
-                leg = {k: c.get(k) for k in ("eid", "lg", "sport", "market", "ko", "res", "sc", "fair")}
+                leg = {k: c.get(k) for k in ("eid", "lg", "sport", "market", "ko", "res", "sc", "fair", "act")}
                 leg["sel"] = c.get("selection")
                 leg["line"] = c.get("line")
                 attr = f' data-leg="{E(json.dumps(leg, ensure_ascii=False))}"'
@@ -358,7 +359,10 @@ function update() {
       if (st && st.state !== 'pre') t = st.hs + '-' + st.as + (st.state === 'in' ? ' ' + st.clock : ' ΤΕΛΟΣ');
       else if (l.sc) t = l.sc[0] + '-' + l.sc[1] + ' ΤΕΛΟΣ';
       else if (c === 'play' || c === 'wait') t = j[1];
-      scr.textContent = t;
+      // τι έγινε ΠΡΑΓΜΑΤΙΚΑ στην επιλογή (κόρνερ/κάρτες/παίκτης): τελικό από τη βάση, αλλιώς πρόοδος live από το ESPN
+      let det = l.act || '';
+      if (!det && st && st.state !== 'pre' && j[1] && ['OU', 'TOTAL', 'CORNERS', 'CARDS', 'CORNERS_MORE'].indexOf(l.market) >= 0) det = j[1];
+      scr.textContent = t + (det ? ' · ' + det : '');
     }
   });
   // ανά δελτίο: μετρητής + ετικέτα ΠΕΡΑΣΕ / ΔΕΝ ΠΕΡΑΣΕ
@@ -476,6 +480,10 @@ def _enrich(legs, cidx, fair=False, tctx=None):
             d["lg"] = "EL" if isinstance(mid, str) and mid.startswith("euroleague:") else tctx["lgmap"].get(l.get("league"))
             d["ko"] = l.get("kickoff")
             d["fair"] = fair
+            d["act"] = (tctx.get("acts") or {}).get(f"{mid}|{l.get('market')}|{l.get('selection')}|{l.get('line')}", "")   # τι έγινε πραγματικά (κόρνερ, κάρτες, παίκτης)
+            if l.get("result") in (None, "open"):          # 🔔 αλλαγές από την προηγούμενη εκτέλεση (διαιτητής, απουσίες, απόδοση)
+                d["changes"] = [x["detail"] for x in (tctx.get("changes") or {}).get(mid, [])
+                                if str(x.get("kind")) != "odds" or l.get("label", "") in x["detail"]]
         c = (cidx or {}).get(_pkey(l)) or {}
         for k in ENRICH:
             if c.get(k) is not None and not d.get(k):
@@ -1211,9 +1219,12 @@ CAL_JS = """
     var B=window.BetbotLive, st=null;
     if(B&&l.eid&&l.lg){var lg={eid:l.eid,lg:l.lg,sport:l.sp};try{st=B.trackable(lg)?B.cache[B.key(lg)]:null;}catch(e){st=null;}}
     var ko=Date.parse(l.ko), now=Date.now();
-    if(st&&st.state==='in')return {ic:'⚽',sc:st.hs+'-'+st.as,t:(st.clock||'παίζεται'),live:true};
-    if(st&&st.state==='post')return {sc:st.hs+'-'+st.as,t:'ΤΕΛΟΣ'};
-    if(l.sc)return {sc:l.sc,t:'ΤΕΛΟΣ'};
+    var det=l.act||'';
+    if(!det&&st&&st.state!=='pre'&&B&&['OU','TOTAL','CORNERS','CARDS','CORNERS_MORE'].indexOf(l.mk)>=0){
+      try{det=B.judge({market:l.mk,sel:l.sel,line:l.ln,res:null,sc:null,ko:l.ko,sport:l.sp},st)[1]||'';}catch(e){det='';}}
+    if(st&&st.state==='in')return {ic:'⚽',sc:st.hs+'-'+st.as,t:(st.clock||'παίζεται'),live:true,d:det};
+    if(st&&st.state==='post')return {sc:st.hs+'-'+st.as,t:'ΤΕΛΟΣ',d:det};
+    if(l.sc)return {sc:l.sc,t:'ΤΕΛΟΣ',d:det};
     if(!isNaN(ko)&&now<ko)return {ic:'⏳',sc:'',t:'🕒 '+whenTxt(l.ko)};
     if(!isNaN(ko)&&now<ko+150*60000)return {ic:'⚽',sc:'',t:'παίζεται · '+whenTxt(l.ko)};
     return {sc:'',t:isNaN(ko)?'':whenTxt(l.ko)};
@@ -1233,7 +1244,7 @@ CAL_JS = """
       var g=isM(s)?'m':'r'; if(g!==grp){grp=g; if(shown.some(isM)&&shown.some(function(x){return !isM(x);}))h+='<h4 style="margin:14px 2px 4px">'+(g==='m'?'☀️ Πρωινά δελτία':'Υπόλοιπης ημέρας')+'</h4>';}
       var v={won:'<span class="ok">✅ ΠΕΡΑΣΕ</span>',lost:'<span class="ko">❌ ΔΕΝ ΠΕΡΑΣΕ</span>',void:'↩️ Άκυρο'}[s.s]||'⏳ Σε εξέλιξη';
       h+='<div class="card"><b>'+esc(s.n)+'</b> · '+v+'<div class="muted">'+(s.f?'ελάχιστη απόδοση ':'απόδοση ')+s.o.toFixed(2)+' · εκτιμώμενη πιθανότητα '+(s.p>=0.1?Math.round(s.p*100)+'%':(s.p*100).toFixed(1)+'%')+' (1 στις '+Math.round(1/s.p)+')</div>';
-      s.L.forEach(function(l){var w=legWhen(l);h+='<div class="tk"><span class="ic">'+(w.ic||IC[l.r]||'⏳')+'</span><div><b>'+esc(l.h)+' – '+esc(l.a)+'</b> <span class="sc">'+esc(w.sc||l.sc)+'</span>'+(w.t?' <span class="'+(w.live?'live':'muted')+'">'+esc(w.t)+'</span>':'')+'<div class="muted">'+esc(l.lb)+(l.o?' @ '+Number(l.o).toFixed(2):'')+'</div></div></div>';});
+      s.L.forEach(function(l){var w=legWhen(l);h+='<div class="tk"><span class="ic">'+(w.ic||IC[l.r]||'⏳')+'</span><div><b>'+esc(l.h)+' – '+esc(l.a)+'</b> <span class="sc">'+esc(w.sc||l.sc)+'</span>'+(w.t?' <span class="'+(w.live?'live':'muted')+'">'+esc(w.t)+'</span>':'')+'<div class="muted">'+esc(l.lb)+(l.o?' @ '+Number(l.o).toFixed(2):'')+'</div>'+(w.d?'<div class="muted">📊 '+esc(w.d)+'</div>':'')+'</div></div>';});
       var t=s.n+' · '+(s.f?'ελάχιστη απόδοση ':'απόδοση ')+s.o.toFixed(2)+' · πιθανότητα '+(s.p>=0.1?Math.round(s.p*100)+'%':(s.p*100).toFixed(1)+'%')+' (1 στις '+Math.round(1/s.p)+')';
       s.L.forEach(function(l){t+='\\n'+l.h+' – '+l.a+': '+l.lb+(l.o?' @ '+Number(l.o).toFixed(2):'');});
       h+='<button type="button" class="copybtn" data-copy="'+esc(t)+'">Αντιγραφή δελτίου</button>'+(s.f?window.BetbotOdds.row(s):'')+'</div>';});
@@ -1268,6 +1279,20 @@ def _calendar_html(st, lgmap=None) -> str:
             "τι πέρασε. ✅ = δελτία που πέρασαν, ❌ = που δεν πέρασαν, ⏳ = σε εξέλιξη. Περιλαμβάνει και τα επίπεδα ρίσκου.</p>"
             "<div id='cal'></div></div><div id='calday'></div>"
             f"<script type='application/json' id='caldata'>{data}</script><script>{CAL_JS}</script>")
+
+
+def _changes_card(ch) -> str:
+    """🔔 Αλλαγές των τελευταίων 24 ωρών σε αγώνες που βρίσκονται σε ανοιχτά δελτία (βλ. betbot/changes.py)."""
+    if not ch:
+        return ("<div class='card'><h3>🔔 Αλλαγές σε αγώνες των δελτίων</h3><p class='muted'>Καμία αλλαγή στον διαιτητή, στις απουσίες ή στις "
+                "αποδόσεις των ανοιχτών δελτίων τις τελευταίες 24 ώρες.</p></div>")
+    items = []
+    for mid, rows in ch.items():
+        title = E(rows[0].get("title") or mid)
+        items.append(f"<li><b>{title}</b><ul>" + "".join(f"<li>{E(r['detail'])}</li>" for r in rows) + "</ul></li>")
+    return ("<div class='card'><h3>🔔 Αλλαγές σε αγώνες των δελτίων (τελευταίες 24 ώρες)</h3><p class='muted'>Ό,τι άλλαξε από την προηγούμενη "
+            "εκτέλεση σε αγώνες που έχουν ανοιχτό δελτίο και δεν έχουν ξεκινήσει. Δεν αλλάζει μόνο του το δελτίο· είναι ένδειξη να ξανακοιτάξεις.</p>"
+            "<ul>" + "".join(items) + "</ul></div>")
 
 
 def _ledger_html(pp) -> str:
@@ -1781,7 +1806,8 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     _CRESTS["al"] = cfg.get("team_aliases") or {}
     P = Page(cfg)
     P.now = now
-    tctx = {"scores": (st or {}).get("scores") or {}, "lgmap": {lg["id"]: lg.get("espn") for lg in cfg["leagues"]}, "now": now}
+    tctx = {"scores": (st or {}).get("scores") or {}, "lgmap": {lg["id"]: lg.get("espn") for lg in cfg["leagues"]}, "now": now,
+            "changes": (st or {}).get("changes") or {}, "acts": (st or {}).get("acts") or {}}
     today_slips = (st or {}).get("today_slips") or {}
     today_extra = (st or {}).get("today_extra") or {}
 
@@ -1937,7 +1963,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
         "options": {"indexAxis": "y", "plugins": {"legend": {"display": False}},
                     "scales": {"x": {"title": {"display": True, "text": "% από την αρχική απόδοση (αρνητικό = πέφτει)"}}}},
     }) if top else ""
-    sec["moves"] = f"""<div class="card"><h3>📉 Τι σημαίνουν οι κινήσεις</h3>
+    sec["moves"] = _changes_card((st or {}).get("changes")) + f"""<div class="card"><h3>📉 Τι σημαίνουν οι κινήσεις</h3>
 <p class="muted">Απόδοση που <b>πέφτει</b> = μπαίνουν λεφτά ή η αγορά έμαθε κάτι (ενδεκάδα, τραυματισμός). Συχνά είναι «έξυπνα» λεφτά.
 Απόδοση που <b>ανεβαίνει</b> = η αγορά πάει κόντρα. Το bot βγάζει αυτόματα από το Προτεινόμενο ό,τι ανεβαίνει πάνω από
 {cfg['rules']['max_drift_against'] * 100:.0f}%.</p>{mv_chart}</div>

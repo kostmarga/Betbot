@@ -64,6 +64,34 @@ _PSTAT = {"SOT": ("sot", "τελικές στο εστιασμένο"), "SHOTS":
           "CARD": ("yellow", "κίτρινες"), "GOAL": ("goals", "γκολ")}
 
 
+def fair_estimate(slips, tz, today, unit, days=30):
+    """Εκτίμηση Κ/Ζ για τα δελτία ΧΩΡΙΣ τιμή πρακτορείου (κόρνερ, κάρτες, παίκτες): υποθέτει ότι βρίσκεις ΑΚΡΙΒΩΣ την ελάχιστη
+    απόδοση που προτείνει το bot («παίξ' το ≥ Χ»), με ποντάρισμα `unit`. Είναι εκτίμηση, όχι πραγματικό κέρδος (δεν μπαίνει στο ROI)."""
+    cut = today - timedelta(days=days)
+    rows, tot = [], {}
+    for s in slips:
+        ln = s.get("list_name") or ""
+        if not ln.startswith("fair_") or ln not in NAMES:
+            continue
+        d = _day(s, tz)
+        if d < cut:
+            continue
+        st = s["status"]
+        o = float(s["total_odds"] or 0)
+        pl = None if st not in ("won", "lost") else (unit * o - unit if st == "won" else -unit)
+        rows.append({"d": d.isoformat(), "cat": NAMES[ln], "k": ln, "s": st, "o": round(o, 2), "pl": None if pl is None else round(pl, 2),
+                     "L": [{"m": f"{l.get('home')} – {l.get('away')}", "lb": str(l.get("label") or ""), "min": l.get("play_if") or l.get("odds"),
+                            "r": l.get("result") or "open"} for l in s["legs"]]})
+        t = tot.setdefault(ln, {"cat": NAMES[ln], "n": 0, "w": 0, "l": 0, "pl": 0.0})
+        if pl is not None:
+            t["n"] += 1
+            t["w"] += st == "won"
+            t["l"] += st == "lost"
+            t["pl"] += pl
+    rows.sort(key=lambda r: r["d"], reverse=True)
+    return {"rows": rows, "tot": list(tot.values()), "unit": unit, "days": days}
+
+
 def leg_actual(db, l, m) -> str:
     """Τι έγινε ΠΡΑΓΜΑΤΙΚΑ σε μια επιλογή (κόρνερ, κάρτες, παίκτης…), ώστε να μη χρειάζεται τρίτη εφαρμογή. '' αν δεν έχουμε στοιχεία."""
     try:
@@ -288,7 +316,11 @@ def build(db, cfg, now):
         wk = None
     cal = calendar_data(db, db.slips(), tz, {**NAMES, "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "throw_ins": "↔️ Πλάγια", "players": "👤 Παίκτες"}, today)
     acts = {f"{l['mid']}|{l['mk']}|{l['sel']}|{l['ln']}": l["act"] for day in cal.values() for sl in day for l in sl["L"] if l.get("act")}
-    return {"weekly": wk, "overall": overall, "acts": acts, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
+    try:
+        fair_est = fair_estimate(slips, tz, today, float((cfg.get("paper") or {}).get("unit", 2)))
+    except Exception:
+        fair_est = None
+    return {"weekly": wk, "overall": overall, "acts": acts, "fair_est": fair_est, "value": val, "learn": lrn, "insights": ins, "yesterday": yesterday, "scores": scores, "summary": summary_by_list(slips),
             "grid": day_grid(slips, tz, today), "legs": leg_stats(slips), "today": today, "n_slips": len(slips), "today_slips": todays, "today_extra": today_extra,
             "calendar": cal,
             "recent": [s for s in sorted(slips, key=lambda s: s["created_at"], reverse=True) if _day(s, tz) < today][:60]}

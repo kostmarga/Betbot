@@ -1295,6 +1295,35 @@ def _changes_card(ch) -> str:
             "<ul>" + "".join(items) + "</ul></div>")
 
 
+def _fair_card(fe) -> str:
+    """🧪 Εκτιμώμενο Κ/Ζ για κόρνερ, κάρτες, παίκτες: δελτία χωρίς τιμή πρακτορείου (βλ. stats.fair_estimate)."""
+    if not fe or not fe.get("rows"):
+        return ""
+    unit = fe["unit"]
+    money = lambda v: f"{v:+.2f}€"
+    tt = "".join(f"<tr><td>{E(t['cat'])}</td><td class='n'>{t['n']}</td><td class='n'>{t['w']}✅ {t['l']}❌</td>"
+                 f"<td class='n'><b class='{'ok' if t['pl'] > 0 else 'ko' if t['pl'] < 0 else ''}'>{money(t['pl'])}</b></td></tr>" for t in fe["tot"])
+    by = {}
+    for r in fe["rows"]:
+        by.setdefault(r["d"], []).append(r)
+    det = []
+    for d, rs in list(by.items())[:14]:
+        inner = "".join(
+            f"<h4>{E(r['cat'])}: {RESIC.get(r['s'], '⏳')} · ελάχιστη απόδοση {r['o']:.2f} · εκτίμηση "
+            f"{'—' if r['pl'] is None else money(r['pl'])}</h4>"
+            + "".join(f"<div class='tk'><span class='ic'>{RESIC.get(l['r'], '⏳')}</span><div><b>{E(l['m'])}</b><div class='muted'>{E(l['lb'])}"
+                      f"{' · παίξ’ το ≥ ' + format(float(l['min']), '.2f') if l.get('min') else ''}</div></div></div>" for l in r["L"]) for r in rs)
+        pls = [r["pl"] for r in rs if r["pl"] is not None]
+        det.append(f"<details><summary><b>{d[8:10]}/{d[5:7]}</b> · εκτίμηση {money(sum(pls)) if pls else '—'}</summary>{inner}</details>")
+    return ("<div class='card'><h3>🧪 ΕΚΤΙΜΗΣΗ κέρδους: κόρνερ, κάρτες, παίκτες</h3>"
+            "<p class='muted'><b>Δεν είναι πραγματικό κέρδος.</b> Αυτά τα δελτία (🚩 Κόρνερ, 🟨 Κάρτες, 👤 Παίκτες) δεν έχουν τιμή πρακτορείου: "
+            f"το bot δίνει μόνο την <b>ελάχιστη απόδοση</b> που αξίζει να βρεις. Η εκτίμηση υποθέτει ότι θα έβρισκες ακριβώς αυτή την απόδοση με {unit:g}€ ανά δελτίο. "
+            "Αν το πρακτορείο δίνει λιγότερο, το κέρδος είναι μικρότερο. Δεν μπαίνει στο ROI των πραγματικών δελτίων. "
+            f"Τελευταίες {fe['days']} μέρες.</p>"
+            "<div class='tbl'><table><thead><tr><th>Κατηγορία</th><th>Δελτία</th><th>✅/❌</th><th>Εκτίμηση Κ/Ζ</th></tr></thead><tbody>" + tt + "</tbody></table></div>"
+            + "".join(det) + "</div>")
+
+
 def _ledger_html(pp) -> str:
     """Paper trading: ταμείο ανά κατηγορία × επίπεδο ρίσκου (βλ. betbot/paper.py)."""
     if not pp:
@@ -2007,7 +2036,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     from .stats import TAB_LIST
     ydays = {tid: _yesterday_card(st, lname) for tid, lname in TAB_LIST.items() if tid in sec}
     _details = ("<details class='card'><summary><b>🔎 Αναλυτικοί πίνακες</b> <span class='muted'>· όλα τα νούμερα αναλυτικά</span></summary>"
-                + _ledger_html(paper) + _history_stats_html(st) + "<div class='card'><h3>📊 Κ/Ζ ανά λίστα (σε μονάδες)</h3><p class='muted'>Όλες οι λίστες καταγράφονται «στα χαρτιά» "
+                + _ledger_html(paper) + _fair_card((st or {}).get("fair_est")) + _history_stats_html(st) + "<div class='card'><h3>📊 Κ/Ζ ανά λίστα (σε μονάδες)</h3><p class='muted'>Όλες οι λίστες καταγράφονται «στα χαρτιά» "
                       "με 1 μονάδα, για να βλέπουμε ποια δουλεύει. Χρειάζονται 4–6 εβδομάδες για σοβαρό συμπέρασμα. "
                       "«Επιτυχία επιλογών» = πόσες μεμονωμένες επιλογές βγήκαν.</p>"
                       + ("<div class='tbl'><table><thead><tr><th>Λίστα</th><th>Κλεισμένα</th><th>Κέρδισαν</th><th>%</th>"

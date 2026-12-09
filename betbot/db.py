@@ -455,6 +455,14 @@ class DB:
             q += " AND league = ?"; p.append(league)
         return [dict(r) for r in self.conn.execute(q + " ORDER BY kickoff", p)]
 
+    def sanitize_espn_corners(self) -> int:
+        """NULL στα κόρνερ ESPN αγώνων όπου κάποια ομάδα έχει ≥6 σουτ και 0 κόρνερ, ή και οι δύο 0 (κενό δεδομένο, όχι πραγματικό 0)."""
+        with self.tx() as c:
+            cur = c.execute("""UPDATE team_stats SET corners = NULL WHERE source = 'espn' AND corners IS NOT NULL AND match_id IN (
+                SELECT match_id FROM team_stats WHERE source = 'espn' AND corners IS NOT NULL GROUP BY match_id
+                HAVING SUM(corners = 0 AND COALESCE(shots, 0) >= 6) >= 1 OR (COUNT(*) = 2 AND SUM(corners) = 0))""")
+            return cur.rowcount
+
     def team_stats_for_match(self, match_id):
         return [dict(r) for r in self.conn.execute("SELECT * FROM team_stats WHERE match_id=?", (match_id,))]
 

@@ -53,6 +53,7 @@ class EspnStatsCollector(Collector):
 
     def run(self, ctx: Context) -> str:
         cc = ctx.cfg["collectors"]["espn_stats"]
+        ctx.db.sanitize_espn_corners()           # καθαρισμός παλιών ύποπτων «0 κόρνερ» (idempotent)
         done = skipped = 0
         leagues = {lg["id"]: lg for lg in ctx.leagues(sport="football") if lg.get("espn")}
         from datetime import timedelta
@@ -101,6 +102,7 @@ class EspnStatsCollector(Collector):
                                  goals, _i(v.get("corners")), _i(v.get("yellow")), _i(v.get("red")),
                                  _i(v.get("fouls")), _i(v.get("shots")), _i(v.get("sot")), None,
                                  v.get("possession"), referee, "espn"))
+        _drop_suspect_corners(rows)
         ctx.db.upsert_team_stats(rows)
 
         prow = []
@@ -123,6 +125,16 @@ class EspnStatsCollector(Collector):
                                        _i(vals["yellow"]), _i(vals["goals"]), "espn"))
         ctx.db.upsert_player_stats(prow)
         ctx.db.mark_cached(key, iso(ctx.now), ok=True)
+
+
+def _drop_suspect_corners(rows):
+    """Το ESPN δίνει συχνά «0 κόρνερ» ΩΣ ΚΕΝΟ δεδομένο (π.χ. Birmingham–Watford 3–3: 0+3 κόρνερ, ή ολόκληρες λίγκες όπως AUT/SCO2).
+    Μια ομάδα με ≥6 σουτ και 0 κόρνερ, ή 0 κόρνερ και στις δύο, δεν είναι αξιόπιστη: βάζουμε NULL και στις δύο ομάδες
+    ώστε ο αγώνας να μη μπαίνει στα μοντέλα κόρνερ και να μη κρίνει λάθος δελτία (βλ. selector.settle_leg)."""
+    sus = any(r.corners == 0 and (r.shots or 0) >= 6 for r in rows) or (len(rows) == 2 and all(r.corners == 0 for r in rows))
+    if sus:
+        for r in rows:
+            r.corners = None
 
 
 def _i(v):

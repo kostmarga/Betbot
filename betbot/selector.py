@@ -820,6 +820,13 @@ def settle_leg(leg, match, db=None):
             hv += 2 * next((r["red"] or 0 for r in ts if r["is_home"] == 1), 0)
             av += 2 * next((r["red"] or 0 for r in ts if r["is_home"] == 0), 0)
         if hv is None or av is None:
+            # Κόρνερ χωρίς αξιόπιστο δεδομένο (το ESPN τα έδωσε κενά/μηδενικά, βλ. espn_stats._drop_suspect_corners) ενώ υπάρχουν άλλα
+            # στατιστικά του αγώνα: μετά από 30 ώρες άκυρο αντί για λάθος ❌/✅ ή για δελτίο ανοιχτό για πάντα.
+            if m in ("CORNERS", "CORNERS_MORE") and ts and match["kickoff"]:
+                from datetime import datetime, timezone
+                from .util import parse_iso
+                if (datetime.now(timezone.utc) - parse_iso(match["kickoff"])).total_seconds() > 30 * 3600:
+                    return "void"
             return "open"           # θα ξαναδοκιμάσει όταν έρθουν τα στατιστικά
         if m == "CORNERS_MORE":
             if hv == av:

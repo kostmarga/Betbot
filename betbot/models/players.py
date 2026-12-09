@@ -34,7 +34,7 @@ class PlayerModel:
 
     def fit(self, rows, now):
         for r in rows:
-            if r.get("minutes"):
+            if r.get("minutes") and not (r.get("shots") is None and r.get("sot") is None and r.get("fouls") is None):   # χωρίς στατιστικά (κενό feed ESPN) = ο αγώνας δεν μετράει
                 self.hist[(norm_team(r["team"], self.aliases), r["player"])].append(r)
         for k in self.hist:
             self.hist[k].sort(key=lambda r: r["kickoff"])

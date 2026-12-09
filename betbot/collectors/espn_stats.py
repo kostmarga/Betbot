@@ -102,7 +102,7 @@ class EspnStatsCollector(Collector):
                                  goals, _i(v.get("corners")), _i(v.get("yellow")), _i(v.get("red")),
                                  _i(v.get("fouls")), _i(v.get("shots")), _i(v.get("sot")), None,
                                  v.get("possession"), referee, "espn"))
-        _drop_suspect_corners(rows)
+        bad_feed = _drop_suspect_corners(rows)
         ctx.db.upsert_team_stats(rows)
 
         prow = []
@@ -115,6 +115,8 @@ class EspnStatsCollector(Collector):
                     continue
                 st = {s.get("name"): s.get("value") for s in p.get("stats", []) or []}
                 vals = {col: _pick(st, alts) for col, alts in PLAYER_ALT.items()}
+                if bad_feed:
+                    vals["shots"] = vals["sot"] = vals["fouls"] = None
                 starter = bool(p.get("starter"))
                 subbed_in = bool(p.get("subbedIn"))
                 if not starter and not subbed_in:
@@ -135,6 +137,11 @@ def _drop_suspect_corners(rows):
     if sus:
         for r in rows:
             r.corners = None
+    bad = any(r.shots == 0 or r.fouls == 0 for r in rows)      # ολόκληρο το στατιστικό κενό (fdco: 0,0% πραγματικά μηδενικά σουτ/φάουλ)
+    if bad:
+        for r in rows:
+            r.corners = r.shots = r.sot = r.fouls = None
+    return bad
 
 
 def _i(v):

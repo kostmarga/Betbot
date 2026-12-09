@@ -456,12 +456,25 @@ class DB:
         return [dict(r) for r in self.conn.execute(q + " ORDER BY kickoff", p)]
 
     def sanitize_espn_corners(self) -> int:
-        """NULL στα κόρνερ ESPN αγώνων όπου κάποια ομάδα έχει ≥6 σουτ και 0 κόρνερ, ή και οι δύο 0 (κενό δεδομένο, όχι πραγματικό 0)."""
+        """Καθαρίζει «ψεύτικα μηδενικά» του ESPN (κενό δεδομένο, όχι πραγματικό 0). Επιστρέφει πόσες γραμμές άλλαξαν.
+        1) Κόρνερ: κάποια ομάδα με ≥6 σουτ και 0 κόρνερ, ή 0 κόρνερ και στις δύο → NULL κόρνερ.
+        2) Ολόκληρο στατιστικό αγώνα: κάποια ομάδα με 0 σουτ ή 0 φάουλ (στην αξιόπιστη πηγή fdco το ποσοστό είναι 0,0%) → NULL
+           κόρνερ/σουτ/εστία/φάουλ στις ομάδες ΚΑΙ σουτ/εστία/φάουλ στους παίκτες του αγώνα (ήταν όλα 0)."""
+        n = 0
         with self.tx() as c:
-            cur = c.execute("""UPDATE team_stats SET corners = NULL WHERE source = 'espn' AND corners IS NOT NULL AND match_id IN (
+            bad = [r[0] for r in c.execute("""SELECT match_id FROM team_stats WHERE source = 'espn' GROUP BY match_id
+                HAVING SUM(COALESCE(shots, 1) = 0 OR COALESCE(fouls, 1) = 0) >= 1""")]
+            for i in range(0, len(bad), 400):
+                ch = bad[i:i + 400]
+                q = ",".join("?" * len(ch))
+                n += c.execute(f"UPDATE team_stats SET corners = NULL, shots = NULL, sot = NULL, fouls = NULL WHERE source = 'espn' AND match_id IN ({q}) "
+                               "AND (corners IS NOT NULL OR shots IS NOT NULL OR sot IS NOT NULL OR fouls IS NOT NULL)", ch).rowcount
+                n += c.execute(f"UPDATE player_stats SET shots = NULL, sot = NULL, fouls = NULL WHERE source = 'espn' AND event_key IN ({q}) "
+                               "AND (shots IS NOT NULL OR sot IS NOT NULL OR fouls IS NOT NULL)", ch).rowcount
+            n += c.execute("""UPDATE team_stats SET corners = NULL WHERE source = 'espn' AND corners IS NOT NULL AND match_id IN (
                 SELECT match_id FROM team_stats WHERE source = 'espn' AND corners IS NOT NULL GROUP BY match_id
-                HAVING SUM(corners = 0 AND COALESCE(shots, 0) >= 6) >= 1 OR (COUNT(*) = 2 AND SUM(corners) = 0))""")
-            return cur.rowcount
+                HAVING SUM(corners = 0 AND COALESCE(shots, 0) >= 6) >= 1 OR (COUNT(*) = 2 AND SUM(corners) = 0))""").rowcount
+        return n
 
     def team_stats_for_match(self, match_id):
         return [dict(r) for r in self.conn.execute("SELECT * FROM team_stats WHERE match_id=?", (match_id,))]

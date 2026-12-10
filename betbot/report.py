@@ -1539,7 +1539,7 @@ def _budget_html(plan, cfg) -> str:
              for i in ((plan or {}).get("items") or [])]
     data = {"weekly": weekly, "unit": float(br["unit"]), "lottery": float(br["lottery_stake"]),
             "loss_frac": (weekly - float(br["stop_at"])) / weekly, "exp_loss": 0.06, "items": items}
-    return ("<details class='card' id='budgetcard' open><summary><b>💶 Υπολογιστής budget</b> "
+    return ("<details class='card' id='budgetcard'><summary><b>💶 Υπολογιστής budget</b> "
             "<span class='muted'>· πόσο να παίξεις με το δικό σου budget</span></summary>"
             "<p class='muted'>Βάλε το εβδομαδιαίο ποσό που μπορείς να χάσεις ΧΩΡΙΣ να σε πειράξει. Οι προτάσεις προσαρμόζονται αναλογικά.</p>"
             "<div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0'>"
@@ -2140,7 +2140,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     _banner = ("<div class='card'><p>⏳ <b>Πρωινή φάση:</b> τώρα βγαίνουν μόνο τα ☀️ πρωινά δελτία. Τα υπόλοιπα της ημέρας (Προτεινόμενο, Safe, Over κ.λπ.) βγαίνουν "
                f"από τις {int((cfg.get('slip') or {}).get('main_from_hour', 9)):02d}:00, με πιο φρέσκες αποδόσεις.</p></div>") if _early else ""
     _dash = _today_dashboard(today_slips, cidx, tctx, loc, n_matches, cfg)
-    sec["today"] = (_banner + _dash + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _budget_html(plan, cfg) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
+    sec["today"] = (_banner + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + _plan_html(P, plan, cfg, tz, cidx, tctx) + _budget_html(plan, cfg) + _dash + daysum_html + '<div class="livestat" id="livestat"></div>' + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
                     + _lottery_html(P, lists, cfg, cidx, tctx, view))
     from .stats import TAB_LIST
     ydays = {tid: _yesterday_card(st, lname) for tid, lname in TAB_LIST.items() if tid in sec}

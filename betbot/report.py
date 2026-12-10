@@ -1598,12 +1598,63 @@ function set(k){document.querySelectorAll('.ansec').forEach(function(x){x.hidden
 bar.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.s===k));});try{localStorage.setItem('betbot_an',k);}catch(e){}
 try{window.dispatchEvent(new Event('resize'));}catch(e){}}
 bar.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){set(b.dataset.s);});});
-var k0='day';try{var t=localStorage.getItem('betbot_an');if(t&&bar.querySelector('button[data-s="'+t+'"]'))k0=t;}catch(e){}set(k0);})();</script>"""
+var k0='sum';try{var t=localStorage.getItem('betbot_an');if(t&&bar.querySelector('button[data-s="'+t+'"]'))k0=t;}catch(e){}set(k0);})();</script>"""
+
+
+def _summary_cards(paper) -> str:
+    """📌 Σύνοψη: ένα βλέμμα — συνολικό αποτέλεσμα + φωτεινός σηματοδότης ανά κατηγορία (με βάση n και z, όχι εντυπώσεις)."""
+    from .paper import CAT_NAME
+    rows = [r for r in (paper or {}).get("rows", []) if r["n"]]
+    if not rows:
+        return ""
+    need = paper.get("need", 30)
+    agg = {}
+    for r in rows:
+        a = agg.setdefault(r["cat"], {"fair": r.get("fair", False), "n": 0, "settled": 0, "won": 0, "open": 0, "exp": 0.0, "var": 0.0, "profit": 0.0, "staked": 0.0})
+        a["n"] += r["n"]; a["settled"] += r["settled"]; a["won"] += r["won"]; a["open"] += r["open"]
+        a["profit"] += r["profit"]; a["staked"] += r["staked"]
+        if r["settled"] and r["avg_p"] is not None:
+            a["exp"] += r["avg_p"] * r["settled"]; a["var"] += r["settled"] * r["avg_p"] * (1 - r["avg_p"])
+    real = [a for a in agg.values() if not a["fair"]]
+    st = sum(a["staked"] for a in real); pl = sum(a["profit"] for a in real)
+    sett = sum(a["settled"] for a in real); won = sum(a["won"] for a in real); op = sum(a["open"] for a in real)
+    exp = sum(a["exp"] for a in real)
+    roi = (pl / st) if st else None
+    cls = lambda v: "pos" if v > 0 else "neg" if v < 0 else ""
+    tl = lambda k, v, c="": f"<div class='tile'><div class='k'>{k}</div><div class='v {c}'>{v}</div></div>"
+    if sett < need:
+        head = f"Μαζεύουμε ακόμα δεδομένα: {sett} κριθέντα δελτία με απόδοση πρακτορείου (χρειάζονται ≥{need} για συμπέρασμα)."
+    elif roi is not None and roi > 0:
+        head = "Θετικό αποτέλεσμα μέχρι τώρα. Προσοχή: χρειάζεται πολύ μεγάλο δείγμα για να είναι απόδειξη και όχι τύχη."
+    else:
+        head = "Αρνητικό ή μηδενικό αποτέλεσμα μέχρι τώρα, όπως προβλέπει το backtest (περίπου −6%). Δεν υπάρχει ακόμα απόδειξη κέρδους."
+    out = ["<div class='card'><h3>📌 Σύνοψη</h3><p class='muted'>" + head + " Τα δελτία με απόδοση πρακτορείου μετρούν σε κέρδος/ζημιά· κόρνερ/κάρτες/παίκτες χωρίς απόδοση μετρούν μόνο επιτυχία.</p>"
+           "<div class='tiles'>" + tl("Κριθέντα", sett) + tl("Σε εξέλιξη", op)
+           + tl("Επιτυχία / αναμενόταν", f"{won / sett:.0%} / {exp / sett:.0%}" if sett else "—")
+           + tl("Κέρδος / ζημιά", f"{pl:+.2f}€", cls(pl)) + tl("ROI", f"{roi:+.0%}" if roi is not None else "—", cls(roi or 0)) + "</div></div>"]
+    cards = []
+    for cat, a in sorted(agg.items(), key=lambda kv: -kv[1]["settled"]):
+        sv = a["settled"]
+        if sv < need:
+            dot, txt = "⚪", f"Μαζεύουμε δεδομένα ({sv}/{need})"
+        else:
+            z = (a["won"] - a["exp"]) / math.sqrt(a["var"]) if a["var"] > 0 else 0.0
+            dot, txt = (("🟢", f"Πάνω από το αναμενόμενο (z={z:+.1f})") if z >= 1.5 else
+                        ("🔴", f"Κάτω από το αναμενόμενο (z={z:+.1f})") if z <= -1.5 else ("🟡", f"Μέσα στα αναμενόμενα (z={z:+.1f})"))
+        pct = min(100, round(sv / need * 100))
+        money = "" if a["fair"] else (f" · {a['profit']:+.2f}€" + (f" ({a['profit'] / a['staked']:+.0%})" if a["staked"] else ""))
+        hit = f"{a['won']}/{sv} ({a['won'] / sv:.0%} έναντι {a['exp'] / sv:.0%})" if sv else "—"
+        cards.append(f"<div class='dslip'><b>{dot} {E(CAT_NAME[cat])}</b> <span class='muted'>· {txt}</span><br>"
+                     f"<span class='muted'>Πέρασαν {hit}{money} · σε εξέλιξη {a['open']}</span>"
+                     f"<div style='height:5px;border-radius:3px;background:var(--grid);margin-top:6px'><div style='height:5px;border-radius:3px;width:{pct}%;background:var(--ink)'></div></div></div>")
+    out.append("<div class='card'><h3>Ανά κατηγορία</h3><p class='muted'>⚪ λίγα δεδομένα · 🟢/🔴 μόνο όταν η απόκλιση από το αναμενόμενο είναι στατιστικά σημαντική (|z| ≥ 1,5) · 🟡 κανονική διακύμανση. Η μπάρα δείχνει πόσο κοντά είμαστε στα απαιτούμενα κριθέντα δελτία.</p>"
+               + "".join(cards) + "</div>")
+    return "".join(out)
 
 
 def _assemble_analysis(G) -> str:
     """Η Ανάλυση σε 4 ενότητες: Ημέρα · Σύνολο · Μαθήματα · Περισσότερα (λεπτομέρειες)."""
-    tabs = (("day", "📅 Ημέρα"), ("total", "📊 Σύνολο"), ("cats", "🗂 Κατηγορίες"), ("lessons", "🧠 Μαθήματα"), ("more", "📎 Περισσότερα"))
+    tabs = (("sum", "📌 Σύνοψη"), ("day", "📅 Ημέρα"), ("total", "📊 Σύνολο"), ("cats", "🗂 Κατηγορίες"), ("lessons", "🧠 Μαθήματα"), ("more", "📎 Περισσότερα"))
     nav = "<div class='ansnav' id='ansnav'>" + "".join(f"<button type='button' data-s='{k}' aria-pressed='false'>{lab}</button>" for k, lab in tabs) + "</div>"
     secs = "".join(f"<div class='ansec' data-s='{k}' hidden>{''.join(G[k]) or '<div class=card><p class=muted>Δεν υπάρχουν ακόμα δεδομένα εδώ.</p></div>'}</div>" for k, _ in tabs)
     return ANALYSIS_CSS + nav + secs + ANALYSIS_JS
@@ -1613,7 +1664,7 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
     """📊 Ανάλυση: συμπεράσματα, scorecards ανά κατηγορία/ρίσκο, γραφήματα, βαθμονόμηση."""
     from .paper import CAT_NAME, CATS, TIER_NAME, TIERS
     out = []
-    G = {k: [] for k in ("day", "total", "funds", "legs", "cats", "lessons", "more")}      # ομάδες καρτελών της Ανάλυσης
+    G = {k: [] for k in ("sum", "day", "total", "funds", "legs", "cats", "lessons", "more")}      # ομάδες καρτελών της Ανάλυσης
     rows = paper["rows"] if paper else []
     R = {(r["cat"], r["tier"]): r for r in rows}
     tot_settled = sum(r["settled"] for r in rows if not r.get("fair"))
@@ -1880,6 +1931,10 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
         if _tid == "nba_pts" and _card.count("δεν έχει εκδοθεί ακόμα") >= 3:
             continue
         G["cats"].append(_card)
+    try:
+        G["sum"].append(_summary_cards(paper))
+    except Exception:
+        import logging; logging.getLogger("betbot").exception("σύνοψη ανάλυσης")
     return _assemble_analysis(G)
 
 

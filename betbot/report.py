@@ -1496,6 +1496,60 @@ def _builder_html(rows, summ, cfg) -> str:
     return "".join(out)
 
 
+BUDGET_JS = r"""
+(function(){
+const D = JSON.parse(document.getElementById('budgetdata').textContent);
+const $ = id => document.getElementById(id);
+const inp = $('bud_amt'), risk = $('bud_risk'), out = $('bud_out');
+try { const v = JSON.parse(localStorage.getItem('betbot_budget') || 'null'); if (v) { inp.value = v.a; risk.value = v.r; } } catch (e) {}
+const eur = x => x.toFixed(2).replace('.', ',') + '€';
+const step = x => Math.max(0, Math.round(x * 2) / 2);
+function calc() {
+  const B = parseFloat(String(inp.value).replace(',', '.'));
+  try { localStorage.setItem('betbot_budget', JSON.stringify({a: inp.value, r: risk.value})); } catch (e) {}
+  if (!(B > 0)) { out.innerHTML = '<p class="muted">Γράψε το ποσό που ΜΠΟΡΕΙΣ να χάσεις αυτή την εβδομάδα.</p>'; return; }
+  const cap = B * parseFloat(risk.value), k = cap / D.weekly;
+  let rows = '', day = 0, warn = false;
+  D.items.forEach(it => {
+    const st = step(it.stake * k); day += st;
+    const small = st < 1; if (small) warn = true;
+    rows += '<tr><td>' + it.title + '</td><td>' + it.odds.toFixed(2) + '</td><td><b>' + (st > 0 ? eur(st) : '—') + '</b>' + (small ? ' ⚠️' : '') + '</td><td>' + (st > 0 ? eur(st * it.odds) : '') + '</td></tr>';
+  });
+  if (!D.items.length) rows = '<tr><td colspan="4" class="muted">Σήμερα δεν υπάρχει δελτίο στο πλάνο: η σωστή απόφαση είναι να μην παίξεις.</td></tr>';
+  const lim = cap * D.loss_frac, unit = step(D.unit * k), lot = step(D.lottery * k);
+  out.innerHTML = '<table><tr><th>Δελτίο σήμερα</th><th>Απόδοση</th><th>Ποσό</th><th>Αν κερδίσει</th></tr>' + rows + '</table>'
+    + '<div class="tiles"><div class="tile"><div class="k">Σήμερα συνολικά</div><div class="v">' + eur(day) + '</div></div>'
+    + '<div class="tile"><div class="k">Εβδομαδιαίο ανώτατο</div><div class="v">' + eur(cap) + '</div></div>'
+    + '<div class="tile"><div class="k">Σταμάτα αν χάσεις</div><div class="v">' + eur(lim) + '</div></div>'
+    + '<div class="tile"><div class="k">Αναμενόμενη ζημιά*</div><div class="v">≈ ' + eur(cap * D.exp_loss) + '</div></div></div>'
+    + '<p class="muted">Κανονικό δελτίο: ' + eur(unit) + ' · λαχείο (μόνο Σαβ/Κυρ): ' + eur(lot) + '. Τα ποσά είναι ΑΝΩΤΑΤΑ όρια, όχι υποχρέωση.</p>'
+    + (warn ? '<p class="muted">⚠️ Κάτω από 1€: τα περισσότερα πρακτορεία δεν δέχονται τόσο μικρό ποσό. Παράλειψέ το ή ανέβασε το budget.</p>' : '')
+    + '<p class="muted">* Με βάση το backtest (περίπου −' + Math.round(D.exp_loss * 100) + '% του ποσού που παίζεται, μακροπρόθεσμα). Είναι εκτίμηση, όχι υπόσχεση: το αναμενόμενο αποτέλεσμα είναι μικρή ζημιά, άρα παίζεις μόνο όσα αντέχεις να χάσεις. '
+    + 'Εκπαιδευτικό εργαλείο· δεν αποθηκεύεται τίποτα στον διακομιστή.</p>';
+}
+inp.addEventListener('input', calc); risk.addEventListener('change', calc); calc();
+})();
+"""
+
+
+def _budget_html(plan, cfg) -> str:
+    br = cfg["bankroll"]
+    weekly = float(br["weekly"])
+    items = [{"title": E(i["title"]), "odds": round(float(i["total_odds"]), 3), "stake": float(i["stake"])}
+             for i in ((plan or {}).get("items") or [])]
+    data = {"weekly": weekly, "unit": float(br["unit"]), "lottery": float(br["lottery_stake"]),
+            "loss_frac": (weekly - float(br["stop_at"])) / weekly, "exp_loss": 0.06, "items": items}
+    return ("<details class='card' id='budgetcard' open><summary><b>💶 Υπολογιστής budget</b> "
+            "<span class='muted'>· πόσο να παίξεις με το δικό σου budget</span></summary>"
+            "<p class='muted'>Βάλε το εβδομαδιαίο ποσό που μπορείς να χάσεις ΧΩΡΙΣ να σε πειράξει. Οι προτάσεις προσαρμόζονται αναλογικά.</p>"
+            "<div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0'>"
+            "<label>Budget εβδομάδας (€) <input id='bud_amt' type='number' inputmode='decimal' min='1' step='1' value='" + f"{weekly:.0f}" + "' style='width:90px'></label>"
+            "<label>Προφίλ <select id='bud_risk'><option value='0.5'>Πολύ προσεκτικό (½)</option><option value='1' selected>Κανονικό</option></select></label></div>"
+            "<div id='bud_out'></div>"
+            "<script type='application/json' id='budgetdata'>" + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+            "<script>" + BUDGET_JS + "</script></details>")
+
+
 def _hero_html(plan, cfg, loc, n_matches, n_with, paper) -> str:
     """Η αρχική κάρτα: τι αποφασίζει το bot για σήμερα, σε μία ματιά."""
     br = cfg["bankroll"]
@@ -2031,7 +2085,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     _banner = ("<div class='card'><p>⏳ <b>Πρωινή φάση:</b> τώρα βγαίνουν μόνο τα ☀️ πρωινά δελτία. Τα υπόλοιπα της ημέρας (Προτεινόμενο, Safe, Over κ.λπ.) βγαίνουν "
                f"από τις {int((cfg.get('slip') or {}).get('main_from_hour', 9)):02d}:00, με πιο φρέσκες αποδόσεις.</p></div>") if _early else ""
     _dash = _today_dashboard(today_slips, cidx, tctx, loc, n_matches, cfg)
-    sec["today"] = (_banner + _dash + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
+    sec["today"] = (_banner + _dash + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + daysum_html + '<div class="livestat" id="livestat"></div>' + _plan_html(P, plan, cfg, tz, cidx, tctx) + _budget_html(plan, cfg) + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
                     + _lottery_html(P, lists, cfg, cidx, tctx, view))
     from .stats import TAB_LIST
     ydays = {tid: _yesterday_card(st, lname) for tid, lname in TAB_LIST.items() if tid in sec}

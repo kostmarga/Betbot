@@ -26,6 +26,9 @@ def _pband(p: float) -> str:
     return "<60%" if p < .6 else "60–70%" if p < .7 else "70–80%" if p < .8 else "80%+"
 
 
+_DOWN_ONLY = ("Αγορά×Λίγκα", "Αγορά×Ζώνη")          # τμήματα με λίγα δεδομένα: μόνο μείωση, ποτέ φούσκωμα
+
+
 def features(l) -> list:
     """Τα χαρακτηριστικά ενός σκέλους στα οποία μαθαίνουμε διορθώσεις: (είδος, τιμή)."""
     p = l.get("p_base") or l.get("p") or 0.5
@@ -33,6 +36,9 @@ def features(l) -> list:
     lg_ = l.get("league_name") or l.get("league") or ""
     if lg_:
         out.append(("Αγορά×Λίγκα", f"{_grp(l)} · {lg_}"))          # 07/12/2026: πιάνει «ψιλολάθη» τύπου Over γκολ στη Ligue 1· αργή, συρρικνωμένη διόρθωση
+    sel = str(l.get("selection") or "").upper()
+    dr = " Over" if "OVER" in sel else " Under" if "UNDER" in sel else ""
+    out.append(("Αγορά×Ζώνη", f"{_grp(l)}{dr} · {_pband(p)}"))          # 10/12/2026: υπεραισιοδοξία σε συγκεκριμένη ζώνη (π.χ. Over κόρνερ 70–80%)· μόνο προς τα κάτω
     if [x for x in (l.get("warnings") or []) if x]:
         out.append(("Προειδοποίηση", "είχε"))
     return [(a, b) for a, b in out if b]
@@ -75,7 +81,7 @@ def build_table(db, cfg) -> dict:
         sd = math.sqrt(var)
         z = (w - e) / sd if sd else 0.0
         adj = 0.0
-        seg = f[0] == "Αγορά×Λίγκα"
+        seg = f[0] in _DOWN_ONLY
         mn = int(c.get("seg_min_n", 8)) if seg else min_n
         mz = float(c.get("seg_min_abs_z", 1.5)) if seg else min_z
         kk = float(c.get("seg_prior_n", 30)) if seg else k0

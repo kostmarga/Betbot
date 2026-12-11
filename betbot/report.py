@@ -1653,8 +1653,11 @@ def _summary_cards(paper) -> str:
 
 
 def _assemble_analysis(G) -> str:
-    """Η Ανάλυση σε 4 ενότητες: Ημέρα · Σύνολο · Μαθήματα · Περισσότερα (λεπτομέρειες)."""
-    tabs = (("sum", "📌 Σύνοψη"), ("day", "📅 Ημέρα"), ("total", "📊 Σύνολο"), ("cats", "🗂 Κατηγορίες"), ("lessons", "🧠 Μαθήματα"), ("more", "📎 Περισσότερα"))
+    """Η Ανάλυση σε 4 ενότητες: Σύνοψη · Ημέρα · Κατηγορίες & μαθήματα · Περισσότερα (λεπτομέρειες)."""
+    G = dict(G)
+    G["sum"] = list(G.get("sum", [])) + list(G.get("total", []))          # Σύνοψη + «Σύνολο» σε μία καρτέλα
+    G["cats"] = list(G.get("lessons", [])) + list(G.get("cats", []))      # Μαθήματα (τι έμαθε το bot) πρώτα, μετά οι κατηγορίες
+    tabs = (("sum", "📌 Σύνοψη"), ("day", "📅 Ημέρα"), ("cats", "🗂 Κατηγορίες & μαθήματα"), ("more", "📎 Περισσότερα"))
     nav = "<div class='ansnav' id='ansnav'>" + "".join(f"<button type='button' data-s='{k}' aria-pressed='false'>{lab}</button>" for k, lab in tabs) + "</div>"
     secs = "".join(f"<div class='ansec' data-s='{k}' hidden>{''.join(G[k]) or '<div class=card><p class=muted>Δεν υπάρχουν ακόμα δεδομένα εδώ.</p></div>'}</div>" for k, _ in tabs)
     return ANALYSIS_CSS + nav + secs + ANALYSIS_JS

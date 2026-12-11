@@ -69,10 +69,14 @@ def detect(db, now) -> list[dict]:
             if cur["ref"] and prev.get("ref") and cur["ref"] != prev["ref"]:
                 ch.append(("referee", f"Νέος διαιτητής: {prev['ref']} → {cur['ref']}"))
             a, b = set(filter(None, prev.get("out", "").split("|"))), set(filter(None, cur["out"].split("|")))
-            for x in sorted(b - a):
-                ch.append(("absence", f"Νέα απουσία/αμφίβολος: {x.split(':', 1)[1]} ({x.split(':', 1)[0]})"))
-            for x in sorted(a - b):
-                ch.append(("return", f"Δεν λείπει πια: {x.split(':', 1)[1]} ({x.split(':', 1)[0]})"))
+            for kind, names, txt in (("absence", sorted(b - a), "Νέα απουσία/αμφίβολος"), ("return", sorted(a - b), "Δεν λείπει πια")):
+                by_team = {}
+                for x in names:
+                    team, _, who = x.partition(":")
+                    by_team.setdefault(team, []).append(who)
+                for team, ws in by_team.items():       # ομαδοποίηση: μία ειδοποίηση ανά ομάδα (όχι 5 για την ίδια ομάδα του NFL)
+                    shown = ", ".join(ws[:3]) + (f" και άλλοι {len(ws) - 3}" if len(ws) > 3 else "")
+                    ch.append((kind, f"{txt}: {shown} ({team})"))
             for (mk, sel, line), lb in info["legs"].items():
                 k = f"px:{mk}|{sel}|{line}"
                 if k in prev and k in cur:

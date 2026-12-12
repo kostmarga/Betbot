@@ -104,7 +104,7 @@ details.card>summary{font-weight:650;color:var(--ink)}
 @media (max-width:380px){.dtile .dn{font-size:22px}.dtile .dl{font-size:10px}}
 /* ΝΕΑ κάρτα σκέλους (1/12/2026) */
 table.picks.v2 thead{display:none}table.picks.v2,table.picks.v2 tbody{display:block}
-table.picks.v2 tr{display:grid;grid-template-columns:44px 1fr auto;grid-template-areas:"t m o" "t p q";gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--grid);align-items:start;background:none;margin:0}
+table.picks.v2 tr{display:grid;grid-template-columns:58px 1fr auto;grid-template-areas:"t m o" "t p q";gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--grid);align-items:start;background:none;margin:0}
 table.picks.v2 td{border:0;padding:0;text-align:left}
 table.picks.v2 td.t{grid-area:t;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);text-align:center;line-height:1.15}
 table.picks.v2 td.t .tk{font-size:24px;line-height:1}table.picks.v2 td.t .scr{font-size:11px}

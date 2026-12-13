@@ -248,8 +248,8 @@ lists:
                 max_basketball_legs: 1}     # Safe ΔΕΛΤΙΟ (ο χρήστης παίζει μόνο δελτία)
   morning:     {enabled: true, min_leg_prob: 0.75, min_odds: 1.12, max_leg_odds: 1.70, min_total: 2.0, max_total: 6.0, min_legs: 3, max_legs: 5, max_basketball_legs: 99, objective: odds, from_hour: 10, to_hour: 17, require_sharp: true}   # ☀️ Πρωινό: ΜΟΝΟ αγώνες 10:00–17:00 Ελλάδας, ≥3 πολύ σίγουρα σκέλη (p≥75%) με Pinnacle, ΟΠΟΙΟΔΗΠΟΤΕ άθλημα, συνολική απόδοση >2 και ΟΣΟ ΤΟ ΔΥΝΑΤΟΝ ΜΕΓΑΛΥΤΕΡΗ (objective: odds, έως max_total)· αν δεν υπάρχουν, δεν βγαίνει δελτίο (αίτημα χρήστη 30/11/2026)
   x10:         {min_leg_prob: 0.65, min_total: 9,   max_total: 14,  min_legs: 3, max_legs: 6, max_basketball_legs: 2}
-  x30:         {min_leg_prob: 0.66, min_total: 28,  max_total: 45,  min_legs: 4, max_legs: 8}
-  x100:        {min_leg_prob: 0.62, min_total: 100, max_total: 250, min_legs: 5, max_legs: 10}
+  x30:         {min_leg_prob: 0.62, min_total: 25,  max_total: 45,  min_legs: 4, max_legs: 8}      # 13/12/2026: 28→25 και 0,66→0,62 (με 0,66 το μέγιστο ήταν ~19 μετά το περιθώριο· δεν έβγαινε από 22/11)
+  x100:        {min_leg_prob: 0.60, min_total: 80,  max_total: 250, min_legs: 5, max_legs: 10}     # 13/12/2026: 100→80 και 0,62→0,60 (απόφαση χρήστη· δεν έβγαινε από 21/11)
   overs:       {min_leg_prob: 0.62, count: 12, only_over: true, min_total: 8, max_total: 25, min_legs: 3, max_legs: 7}
   btts:        {min_leg_prob: 0.58, count: 12, min_total: 3.0, max_total: 9, min_legs: 2, max_legs: 4}   # BTTS (και οι δύο σκοράρουν): πιθανότητες από Pinnacle/αγορά· ΔΕΝ υπάρχει backtest BTTS (νέα κατηγορία, 17/11/2026)
   nba_pts:     {min_leg_prob: 0.62, count: 12, min_total: 1.85, max_total: 4.5, min_legs: 2, max_legs: 3, min_odds: 1.20, max_odds: 1.80, shrink: 0.90, min_edge: -0.06, leagues: [NBA]}   # 🏀 Πόντοι παικτών NBA (Pinnacle βάση + Stoiximan γραμμές)· ΠΕΙΡΑΜΑΤΙΚΟ, μόνο παπέρ, ΔΕΝ υπάρχει backtest (17/11/2026)

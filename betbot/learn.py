@@ -26,6 +26,9 @@ def _pband(p: float) -> str:
     return "<60%" if p < .6 else "60–70%" if p < .7 else "70–80%" if p < .8 else "80%+"
 
 
+_DOWN_ONLY = ("Αγορά×Λίγκα",)          # τμήματα με λίγα δεδομένα: μόνο μείωση, ποτέ φούσκωμα
+
+
 def features(l) -> list:
     """Τα χαρακτηριστικά ενός σκέλους στα οποία μαθαίνουμε διορθώσεις: (είδος, τιμή)."""
     p = l.get("p_base") or l.get("p") or 0.5
@@ -75,7 +78,7 @@ def build_table(db, cfg) -> dict:
         sd = math.sqrt(var)
         z = (w - e) / sd if sd else 0.0
         adj = 0.0
-        seg = f[0] == "Αγορά×Λίγκα"
+        seg = f[0] in _DOWN_ONLY
         mn = int(c.get("seg_min_n", 8)) if seg else min_n
         mz = float(c.get("seg_min_abs_z", 1.5)) if seg else min_z
         kk = float(c.get("seg_prior_n", 30)) if seg else k0

@@ -31,11 +31,11 @@ E = html.escape
 
 TABS = [
     ("today", "🎯 Σήμερα"), ("morning", "☀️ Πρωινό"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
-    ("x100", "🎰 100+"), ("overs", "Over"), ("btts", "BTTS"), ("nba_pts", "🏀 Πόντοι NBA"), ("corners", "🚩 Κόρνερ"), ("cards", "🟨 Κάρτες"),
+    ("x100", "🎰 100+"), ("duo", "🎲 Δίδυμο 5–10"), ("overs", "Over"), ("btts", "BTTS"), ("nba_pts", "🏀 Πόντοι NBA"), ("corners", "🚩 Κόρνερ"), ("cards", "🟨 Κάρτες"),
     ("throw_ins", "↔️ Πλάγια"), ("players", "👤 Παίκτες"), ("combo", "🔀 Συνδυαστικό"),
     ("check", "🔍 Έλεγχος δελτίου"), ("live", "Live αξία"), ("builder", "🧩 Bet Builder"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
 ]
-SLIP_TABS = ("morning", "recommended", "safe", "x10", "x30", "x100", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
+SLIP_TABS = ("morning", "recommended", "safe", "x10", "x30", "x100", "duo", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
 GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG path, καρτέλες)
     ("today", "Σήμερα", "M3 11l9-8 9 8M5 10v10h14V10", ("today",)),
     ("slips", "Δελτία", "M7 4h10a2 2 0 012 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 012-2zM9 9h6M9 13h6", SLIP_TABS),
@@ -649,7 +649,7 @@ def _yesterday_card(st, lid) -> str:
     return head + f"<details><summary>Τελευταίο δελτίο ({sl['day']:%d/%m}): {verdict}</summary>{body}</details></div>"
 
 
-NAMES_HIST = {"morning": "☀️ Πρωινό", "recommended": "⭐ Προτεινόμενο", "safe": "Safe", "x10": "🎯 10+", "x30": "🔥 30+", "x100": "🎰 100+",
+NAMES_HIST = {"morning": "☀️ Πρωινό", "recommended": "⭐ Προτεινόμενο", "safe": "Safe", "x10": "🎯 10+", "x30": "🔥 30+", "x100": "🎰 100+", "duo": "🎲 Δίδυμο 5–10",
               "overs": "Over", "btts": "BTTS", "nba_pts": "🏀 Πόντοι NBA", "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "combo": "🔀 Συνδυαστικό", "fair_corners": "🚩 Κόρνερ", "fair_cards": "🟨 Κάρτες",
               "fair_throw_ins": "↔️ Πλάγια", "fair_players": "👤 Παίκτες"}
 
@@ -1080,6 +1080,7 @@ CAT_DESC = {
     "x10": "Δελτίο με απόδοση περίπου 10, από σκέλη με καλή πιθανότητα. Λαχείο, ποντάρισμα 1€.",
     "x30": "Δελτίο με απόδοση περίπου 30. Λαχείο, ποντάρισμα 1€.",
     "x100": "Δελτίο με απόδοση περίπου 100. Λαχείο, ποντάρισμα 1€.",
+    "duo": "ΜΟΝΟ 2 αγώνες, συνολική απόδοση 5–10. Η πιο πιθανή τέτοια δυάδα, αλλά περίπου 15–20% πιθανότητα (όχι «σίγουρη»). Ποντάρισμα 1€, μόνο paper.",
     "corners": "Κόρνερ Over/Under (χωρίς απόδοση πρακτορείου: δίνει την ελάχιστη απόδοση που αξίζει).",
     "cards": "Κάρτες Over/Under (πόντοι κράτησης, χωρίς απόδοση πρακτορείου).",
     "throw_ins": "Πλάγια Over/Under (χωρίς απόδοση πρακτορείου).",
@@ -2014,6 +2015,8 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
         sec["x10"] = P.slip_block(_v, f"🎯 Δελτίο {L['x10']['min_total']:.0f}+", br["lottery_stake"], _lot_note(lists["x10"]["slip"]) + lock_note(_v))
         _v = view("x30" + sfx, lists["x30"]["slip"])
         sec["x30"] = P.slip_block(_v, f"🔥 Δελτίο {L['x30']['min_total']:.0f}+", br["lottery_stake"], _lot_note(lists["x30"]["slip"]) + lock_note(_v))
+        _v = view("duo" + sfx, lists["duo"]["slip"])
+        sec["duo"] = P.slip_block(_v, "🎲 Δίδυμο 5–10 (2 αγώνες)", br["lottery_stake"], _lot_note(lists["duo"]["slip"]) + lock_note(_v))
         _v = view("x100" + sfx, lists["x100"]["slip"])
         sec["x100"] = P.slip_block(_v, f"🎰 Λαχείο {L['x100']['min_total']:.0f}+", br["lottery_stake"], _lot_note(lists["x100"]["slip"]) + lock_note(_v))
         ov = lists["overs"]
@@ -2062,9 +2065,9 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
                             "(το μοντέλο περίμενε ~4), ROI −57%. Τα παλιά δελτία μένουν στο ιστορικό και στο ημερολόγιο. Ξανανοίγει μόνο αν βρούμε τρόπο να βελτιωθεί "
                             "(<code>lists.combo.enabled</code> στο config).</p></div>")
         # «Επιπλέον δελτίο»: βγήκε αργότερα μέσα στην ημέρα, με άλλους αγώνες, και περνά όλα τα όρια της κατηγορίας
-        for tid in ("recommended", "safe", "x10", "x30", "x100", "overs", "btts", "nba_pts", "combo"):
+        for tid in ("recommended", "safe", "x10", "x30", "x100", "duo", "overs", "btts", "nba_pts", "combo"):
             for k, fz in enumerate(today_extra.get(tid + sfx, []), 2):
-                st_ = br["lottery_stake"] if tid in ("x10", "x30", "x100") else br["unit"]
+                st_ = br["lottery_stake"] if tid in ("x10", "x30", "x100", "duo") else br["unit"]
                 ex = {"legs": _enrich(fz["legs"], cidx, fair=False, tctx=tctx), "total_odds": fz["total_odds"], "p_win": fz["model_prob"],
                       "p_market": None, "fair": False, "locked": fz["created_at"], "list": f"{tid}{sfx}+{k}"}
                 hh = parse_iso(fz["created_at"]).astimezone(ZoneInfo(cfg["timezone"])).strftime("%H:%M")
@@ -2121,7 +2124,7 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
                     f"<td class='n'>{_pct(h['leg_hit']) if h['leg_hit'] is not None else '—'}</td>"
                     f"<td class='n {'pos' if h['pl'] >= 0 else 'neg'}'>{h['pl']:+.2f}</td>"
                     f"<td class='n {'pos' if h['roi'] >= 0 else 'neg'}'>{h['roi'] * 100:+.0f}%</td><td class='n'>{h['open']}</td></tr>")
-        if h["curve"] and lid in ("recommended", "single", "x10", "x30", "x100", "overs", "btts", "combo", "safe1"):
+        if h["curve"] and lid in ("recommended", "single", "x10", "x30", "x100", "duo", "overs", "btts", "combo", "safe1"):
             curves.append((lid, h["curve"]))
     hist_chart = ""
     if curves:

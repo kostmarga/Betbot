@@ -118,7 +118,7 @@ def days_view(db, slips, tz, today, ndays=21, table=None, cfg=None) -> list:
         for s in ss:
             tier, cat = split_list_name(s["list_name"])
             nm = CAT_NAME.get(cat, cat) + ("" if tier == "balanced" else " · " + TIER_NAME[tier]) + (" · επιπλέον" if "+" in str(s["slip_id"]).split("#")[-1] else "")
-            stk = 1.0 if cat in ("x10", "x30", "x100") else 2.0
+            stk = 1.0 if cat in ("x10", "x30", "x100", "duo") else 2.0
             if not cat.startswith("fair_"):
                 if s["status"] == "won":
                     pl += stk * s["total_odds"] - stk

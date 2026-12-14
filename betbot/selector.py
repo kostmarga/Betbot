@@ -623,7 +623,7 @@ def tier_cfg(cfg, tier):
     c = copy.deepcopy(cfg)
     d = float(t.get("leg_prob_delta", 0))
     for name, lst in c["lists"].items():
-        if name in ("x10", "x30", "x100", "morning"):
+        if name in ("x10", "x30", "x100", "duo", "morning"):
             continue            # λαχεία: το όριο σκέλους ΔΕΝ χαλαρώνει στο «Χαμηλή πιθανότητα» (28/11/2026: δελτίο 100+ με σκέλη ~58% δεν ήταν «safe»)
         if isinstance(lst, dict) and "min_leg_prob" in lst:
             lst["min_leg_prob"] = round(min(0.92, max(0.45, lst["min_leg_prob"] + d)), 3)
@@ -709,7 +709,7 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
         out["morning"] = {"slip": None}
 
     # 🎯 10+ · 🔥 30+ · 🎰 100+
-    for lid in ("x10", "x30", "x100"):
+    for lid in ("x10", "x30", "x100", "duo"):
         x = L[lid]
         pool = [c for c in ok if not_blocked(c, "slips") and c["p"] >= x.get("min_leg_prob", 0)]
         out[lid] = {"slip": build_slip(pool, x["min_total"], x["max_total"], x["min_legs"], x["max_legs"], cfg,

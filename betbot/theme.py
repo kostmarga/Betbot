@@ -74,6 +74,14 @@ details.card>summary{font-weight:650;color:var(--ink)}
 .bar button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .bar button[aria-selected=true]{color:var(--ink);background:var(--chip)}
 .tab{display:none}.tab.on{display:block}
+/* --- desktop: δύο στήλες στο «Σήμερα» --- */
+@media (min-width:1100px){
+main{max-width:1180px}
+#t-today.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start;grid-auto-flow:row dense}
+#t-today>*{grid-column:1/-1}
+#t-today>.slip{grid-column:1;grid-row:span 2}
+#t-today>details:nth-of-type(2),#t-today>.dash{grid-column:2}
+}
 @media (min-width:900px){.bar{left:50%;right:auto;transform:translateX(-50%);width:520px;bottom:12px;border:1px solid var(--border);border-radius:12px}}
 /* επιλογέας ρίσκου: ενιαίο segmented control */
 .cathead{margin:6px 2px 10px}.cathead b{display:block;font-size:17px;letter-spacing:-.01em}.cathead span{display:block;font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:2px}

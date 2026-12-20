@@ -431,7 +431,7 @@ def build_candidates(db, cfg, models, now):
     b_fb = sel_cfg.get("market_blend_football", b)    # ποδόσφαιρο: backtest -> βάρος μοντέλου 0
     avoid = sel_cfg.get("avoid") or []
     min_g = sel_cfg["min_team_matches"]
-    with_odds, fair, contexts, prop_cands = [], [], {}, []
+    with_odds, fair, contexts, prop_cands, skipped = [], [], {}, [], []
     fm, bms, cms, pm = models.get("football"), models.get("basketball", {}), models.get("counts", {}), models.get("players")
 
     for m in upcoming:
@@ -523,6 +523,8 @@ def build_candidates(db, cfg, models, now):
             log.error("Πόντοι NBA %s: %s", m["match_id"], e)
         prop_cands += pc_
         if not probs:
+            skipped.append({"m": m, "lg": lg, "referee": ctx.referee,
+                            "odds": {f"{k[0]}|{k[1]}|{k[2]}": r["price"] for k, r in odds.items() if k[0] in ("1X2", "ML", "TOTAL", "OU") and k[2] in (None, 2.5)}})
             continue
         contexts[m["match_id"]] = ctx
 
@@ -545,7 +547,7 @@ def build_candidates(db, cfg, models, now):
                 if pm_ >= sel_cfg["fair_min_prob"] and fair_o >= sel_cfg["fair_min_odds"]:
                     c["play_if"] = round((1 / pm_) * (1 + sel_cfg["fair_value_margin"]), 2)
                     fair.append(c)
-    return {"with_odds": with_odds, "fair": fair, "contexts": contexts, "props": prop_cands}
+    return {"with_odds": with_odds, "fair": fair, "contexts": contexts, "props": prop_cands, "skipped": skipped}
 
 
 def pm_key(pm, team):

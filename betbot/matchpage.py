@@ -18,6 +18,11 @@ E = html.escape
 PL_LABEL = {"GOAL": "σκόρερ", "SOT": "σουτ στην εστία", "CARD": "κάρτα"}
 
 
+def pm_key(pm, team):
+    from .util import norm_team
+    return norm_team(team, pm.aliases)
+
+
 def _pct(x) -> str:
     return f"{x * 100:.0f}%" if x is not None else "–"
 
@@ -40,31 +45,45 @@ def _form(f) -> str:
     return "".join(out)
 
 
-def _players(cands, mid):
-    """Κορυφαίοι παίκτες ανά ομάδα και προϊόν (GOAL / SOT / CARD) από τα κριθέντα candidates."""
+def _players(ctx, pm):
+    """Κορυφαίοι παίκτες ανά ομάδα και προϊόν (GOAL / SOT / CARD) απευθείας από το μοντέλο παικτών (ενδεκάδα ή πιθανοί βασικοί)."""
     best = defaultdict(dict)
-    for c in list(cands.get("with_odds") or []) + list(cands.get("fair") or []):
-        if c.get("market") != "PLAYER" or c["match_id"] != mid:
-            continue
-        ex = c.get("extra") or {}
-        prop = ex.get("prop")
-        if prop not in PL_LABEL:
-            continue
-        key = (ex.get("team"), prop)
-        k = ex.get("k", 1)
-        if prop == "SOT" and k != 1:
-            continue
-        cur = best[key].get(ex.get("player"))
-        if cur is None or c["p_model"] > cur[0]:
-            best[key][ex.get("player")] = (c["p_model"], bool(ex.get("confirmed")))
+    if not pm:
+        return best
+    for team in (ctx.home, ctx.away):
+        starters = [r for r in ctx.lineups if r["team"] == team and r["status"] == "starter"]
+        confirmed = any(r["confirmed"] for r in starters)
+        if starters:
+            players = [(r["player"], confirmed) for r in starters]
+        else:
+            players = []
+            for (tk, pl) in pm.hist:
+                try:
+                    if tk == pm_key(pm, team) and pm.probable_starter(team, pl):
+                        players.append((pl, False))
+                except Exception:
+                    continue
+        absent = {r["player"] for r in ctx.absences(team)}
+        for pl, conf in players:
+            if pl in absent:
+                continue
+            pr = pm.predict(team, pl)
+            if not pr:
+                continue
+            for prop in PL_LABEL:
+                d = pr["props"].get(prop)
+                if d and 1 in d["p"]:
+                    best[(team, prop)][pl] = (d["p"][1], conf)
     return best
 
 
 def _plist(best, team, prop, n=3) -> str:
     rows = sorted(best.get((team, prop), {}).items(), key=lambda kv: -kv[1][0])[:n]
     if not rows:
-        return "<p class='muted'>Δεν υπάρχουν αρκετά δεδομένα παικτών.</p>"
-    return "".join(f"<div class='mp-p'><span>{E(p)}{'' if conf else ' <em>(πιθανός)</em>'}</span><b>{_pct(pr)}</b></div>" for p, (pr, conf) in rows)
+        return "<em>—</em>"
+    return "".join(
+        f"<div class='mp-p'><span>{E(pl)}{'' if conf else ' <em>(πιθανός)</em>'}</span><b>{_pct(p)}</b></div>"
+        for pl, (p, conf) in rows)
 
 
 def _panel_general(ctx, mat) -> str:
@@ -151,6 +170,19 @@ def _skipped_body(sk) -> str:
             f"Δείχνουμε μόνο τις τιμές της αγοράς (πληροφορία, όχι πρόταση).</p><div class='mp-g'>{cells}</div></div>")
 
 
+def _panel_extra(ctx, metric, title, models) -> str:
+    cm = ((models or {}).get("extra") or {}).get(metric)
+    if not cm or not (cm.known(ctx.home, 5) and cm.known(ctx.away, 5)):
+        return "<p class='muted'>Δεν υπάρχουν αρκετά δεδομένα για αυτή τη λίγκα.</p>"
+    pr = cm.predict(ctx.home, ctx.away, ctx.m["league"])
+    near = sorted(pr["lines"].items(), key=lambda kv: abs(kv[0] - pr["exp_total"]))[:5]
+    return (f"<div class='mp-xg'><div><small>{E(ctx.home)}</small><strong>{pr['exp_home']:.1f}</strong></div>"
+            f"<div class='mid'>σύνολο<br><strong>{pr['exp_total']:.1f}</strong></div>"
+            f"<div><small>{E(ctx.away)}</small><strong>{pr['exp_away']:.1f}</strong></div></div>" + _bar(pr["exp_home"], pr["exp_away"])
+            + "<div class='mp-g'>" + "".join(_cell(f"Over {l:g}".replace(".", ","), _pct(p)) for l, p in sorted(near)) + "</div>"
+            f"<p class='muted'>{title}: εκτίμηση μοντέλου, όχι εγγύηση.</p>")
+
+
 def build(cands, cfg, now, models=None) -> str:
     """Επιστρέφει το HTML της καρτέλας «Αγώνες» (ή μήνυμα αν δεν υπάρχουν αγώνες)."""
     tz = ZoneInfo(cfg["timezone"])
@@ -162,16 +194,18 @@ def build(cands, cfg, now, models=None) -> str:
             badge = _badge(cands, m["match_id"], cfg)
             if c.sport == "football" and getattr(c, "mat", None) is not None:
                 c._models = models or {}
-                best = _players(cands, m["match_id"])
+                best = _players(c, (models or {}).get("players"))
                 panels = {
                     "gen": _panel_general(c, c.mat),
                     "cor": _panel_counts(c, "corners", "Κόρνερ"),
                     "car": _panel_counts(c, "cards", "Κάρτες"),
+                    "sh": _panel_extra(c, "shots", "Σουτ", models) + "<h5>Σουτ στην εστία</h5>" + _panel_extra(c, "sot", "Σουτ στην εστία", models),
                     "pl": ("<h5>Πιθανοί σκόρερ</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'GOAL')}</div>" for tm in (c.home, c.away))
-                           + "<h5>Σουτ στην εστία</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'SOT')}</div>" for tm in (c.home, c.away))),
+                           + "<h5>Σουτ στην εστία (1+)</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'SOT')}</div>" for tm in (c.home, c.away))
+                           + "<h5>Πιθανή κάρτα</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'CARD')}</div>" for tm in (c.home, c.away))),
                 }
                 fh, fa = _form(getattr(c, "form_home_v", None) or c.form_home), _form(getattr(c, "form_away_v", None) or c.form_away)
-                body = f"<div class='mp-form'><span>{fh}</span><span>{fa}</span></div>" + _tabbed((("gen", "Γενικά"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες")), panels)
+                body = f"<div class='mp-form'><span>{fh}</span><span>{fa}</span></div>" + _tabbed((("gen", "Γενικά"), ("sh", "Σουτ"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες")), panels)
                 items.append((c.lg["name"], m["kickoff"], _card(t, c.home, c.away, getattr(c, "exp", "") or "", "", body, badge)))
             elif getattr(c, "bpred", None) is not None:
                 fh, fa = _form(c.form_home), _form(c.form_away)

@@ -70,6 +70,12 @@ def build_models(db, cfg, ctx, now, notes):
             log.info("Μοντέλο %s: %d αγώνες", metric, models["counts"][metric].n_rows)
         except Exception as e:
             notes.append((f"μοντέλο {metric}", False, str(e)))
+    models["extra"] = {}                 # σουτ / σουτ στην εστία: μόνο για την καρτέλα «Αγώνες», ΔΕΝ μπαίνουν σε δελτία
+    for metric in ("shots", "sot"):
+        try:
+            models["extra"][metric] = CountModel(metric, cfg["models"]["counts"], ctx.aliases).fit(ts, now)
+        except Exception as e:
+            notes.append((f"μοντέλο {metric}", False, str(e)))
     try:
         models["players"] = PlayerModel(cfg["models"]["players"], ctx.aliases).fit(db.player_stats(since=since), now)
     except Exception as e:

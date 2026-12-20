@@ -30,14 +30,14 @@ SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(
 E = html.escape
 
 TABS = [
-    ("today", "🎯 Σήμερα"), ("morning", "☀️ Πρωινό"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
+    ("today", "🎯 Σήμερα"), ("matches", "⚽ Αγώνες"), ("morning", "☀️ Πρωινό"), ("recommended", "⭐ Προτεινόμενο"), ("safe", "Safe"), ("x10", "🎯 10+"), ("x30", "🔥 30+"),
     ("x100", "🎰 100+"), ("duo", "🎲 Δίδυμο 5–10"), ("overs", "Over"), ("btts", "BTTS"), ("nba_pts", "🏀 Πόντοι NBA"), ("corners", "🚩 Κόρνερ"), ("cards", "🟨 Κάρτες"),
     ("throw_ins", "↔️ Πλάγια"), ("players", "👤 Παίκτες"), ("combo", "🔀 Συνδυαστικό"),
     ("check", "🔍 Έλεγχος δελτίου"), ("live", "Live αξία"), ("builder", "🧩 Bet Builder"), ("moves", "📉 Κινήσεις"), ("analysis", "📊 Ανάλυση"), ("calendar", "📆 Ημερολόγιο"), ("sources", "⚙️ Πηγές"),
 ]
 SLIP_TABS = ("morning", "recommended", "safe", "x10", "x30", "x100", "duo", "overs", "btts", "nba_pts", "corners", "cards", "throw_ins", "players", "combo")
 GROUPS = [   # κάτω μπάρα: (id, ετικέτα, εικονίδιο SVG path, καρτέλες)
-    ("today", "Σήμερα", "M3 11l9-8 9 8M5 10v10h14V10", ("today",)),
+    ("today", "Σήμερα", "M3 11l9-8 9 8M5 10v10h14V10", ("today", "matches")),
     ("slips", "Δελτία", "M7 4h10a2 2 0 012 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 012-2zM9 9h6M9 13h6", SLIP_TABS),
     ("analysis", "Ανάλυση", "M4 20V10M10 20V4M16 20v-8M22 20H2", ("analysis",)),
     ("calendar", "Ημερολόγιο", "M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM4 10h16M8 3v4M16 3v4", ("calendar",)),
@@ -1942,7 +1942,7 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
     return _assemble_analysis(G)
 
 
-def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, plan=None, goals=None, st=None, cidx=None, paper=None, tier_lists=None, inplay=None, health=None) -> str:
+def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, plan=None, goals=None, st=None, cidx=None, paper=None, tier_lists=None, inplay=None, health=None, matches_html=None) -> str:
     from . import crests as _cr
     _CRESTS["t"] = _cr.load(os.path.join(cfg["reports_dir"], "crests.json")) or _cr.load("docs/crests.json")
     _CRESTS["al"] = cfg.get("team_aliases") or {}
@@ -2146,6 +2146,11 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
     _banner = ("<div class='card'><p>⏳ <b>Πρωινή φάση:</b> τώρα βγαίνουν μόνο τα ☀️ πρωινά δελτία. Τα υπόλοιπα της ημέρας (Προτεινόμενο, Safe, Over κ.λπ.) βγαίνουν "
                f"από τις {int((cfg.get('slip') or {}).get('main_from_hour', 9)):02d}:00, με πιο φρέσκες αποδόσεις.</p></div>") if _early else ""
     _dash = _today_dashboard(today_slips, cidx, tctx, loc, n_matches, cfg)
+    try:
+        from . import matchpage as _mp
+        sec["matches"] = (matches_html or "<div class='card'><p class='muted'>Η ανάλυση αγώνων δεν είναι διαθέσιμη αυτή τη στιγμή.</p></div>") + f"<script>{_mp.JS}</script>"
+    except Exception:
+        sec["matches"] = "<div class='card'><p class='muted'>Η ανάλυση αγώνων δεν είναι διαθέσιμη αυτή τη στιγμή.</p></div>"
     sec["today"] = (_banner + _hero_html(plan, cfg, loc, n_matches, n_with, paper) + _plan_html(P, plan, cfg, tz, cidx, tctx) + _budget_html(plan, cfg) + _dash + daysum_html + '<div class="livestat" id="livestat"></div>' + _alternatives_html(P, lists, plan, cfg, cidx, tctx, view)
                     + _lottery_html(P, lists, cfg, cidx, tctx, view))
     from .stats import TAB_LIST

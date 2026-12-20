@@ -1,0 +1,148 @@
+"""Καρτέλα «⚽ Αγώνες»: ανάλυση ανά αγώνα από τα δικά μας μοντέλα (όχι αντιγραφή τρίτης εφαρμογής).
+
+Για κάθε ποδοσφαιρικό αγώνα της ημέρας δείχνει: αναμενόμενα γκολ (xG) και πιθανότητες 1Χ2 / BTTS / Over,
+αναμενόμενα κόρνερ και κάρτες (με τον διαιτητή), πιθανούς σκόρερ / σουτ εντός εστίας από τα μοντέλα παικτών,
+και τη φόρμα. Όλα τα νούμερα είναι εκτιμήσεις του μοντέλου μας — όχι πρόβλεψη βεβαιότητας.
+"""
+from __future__ import annotations
+
+import html
+from collections import defaultdict
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+from .util import parse_iso
+
+E = html.escape
+PL_LABEL = {"GOAL": "σκόρερ", "SOT": "σουτ στην εστία", "CARD": "κάρτα"}
+
+
+def _pct(x) -> str:
+    return f"{x * 100:.0f}%" if x is not None else "–"
+
+
+def _bar(h, a, lh="", la="") -> str:
+    tot = (h + a) or 1
+    return (f"<div class='mp-vs'><b>{E(lh)}</b><div class='mp-bar'><i style='width:{h / tot * 100:.0f}%'></i></div><b>{E(la)}</b></div>")
+
+
+def _cell(label, value) -> str:
+    return f"<div class='mp-c'><small>{E(label)}</small><b>{value}</b></div>"
+
+
+def _form(f) -> str:
+    out = []
+    for r in (f or [])[:5]:
+        res = r.get("res") or r.get("r") or ""
+        cls = {"W": "w", "D": "d", "L": "l", "Ν": "w", "Ι": "d", "Η": "l"}.get(res, "d")
+        out.append(f"<i class='fm {cls}'>{E(str(res))}</i>")
+    return "".join(out)
+
+
+def _players(cands, mid):
+    """Κορυφαίοι παίκτες ανά ομάδα και προϊόν (GOAL / SOT / CARD) από τα κριθέντα candidates."""
+    best = defaultdict(dict)
+    for c in list(cands.get("with_odds") or []) + list(cands.get("fair") or []):
+        if c.get("market") != "PLAYER" or c["match_id"] != mid:
+            continue
+        ex = c.get("extra") or {}
+        prop = ex.get("prop")
+        if prop not in PL_LABEL:
+            continue
+        key = (ex.get("team"), prop)
+        k = ex.get("k", 1)
+        if prop == "SOT" and k != 1:
+            continue
+        cur = best[key].get(ex.get("player"))
+        if cur is None or c["p_model"] > cur[0]:
+            best[key][ex.get("player")] = (c["p_model"], bool(ex.get("confirmed")))
+    return best
+
+
+def _plist(best, team, prop, n=3) -> str:
+    rows = sorted(best.get((team, prop), {}).items(), key=lambda kv: -kv[1][0])[:n]
+    if not rows:
+        return "<p class='muted'>Δεν υπάρχουν αρκετά δεδομένα παικτών.</p>"
+    return "".join(f"<div class='mp-p'><span>{E(p)}{'' if conf else ' <em>(πιθανός)</em>'}</span><b>{_pct(pr)}</b></div>" for p, (pr, conf) in rows)
+
+
+def _panel_general(ctx, mat) -> str:
+    g = np.add.outer(np.arange(mat.shape[0]), np.arange(mat.shape[1]))
+    p1, px, p2 = float(np.tril(mat, -1).sum()), float(np.trace(mat)), float(np.triu(mat, 1).sum())
+    btts = float(mat[1:, 1:].sum())
+    o15, o25, o35 = (float(mat[g > l].sum()) for l in (1.5, 2.5, 3.5))
+    return (f"<div class='mp-1x2'><span style='flex:{p1:.3f}' class='a'>{ctx.home.split()[-1]} {_pct(p1)}</span>"
+            f"<span style='flex:{px:.3f}' class='x'>Ισοπ. {_pct(px)}</span><span style='flex:{p2:.3f}' class='b'>{ctx.away.split()[-1]} {_pct(p2)}</span></div>"
+            f"<div class='mp-g'>{_cell('Γκολ BTTS', _pct(btts))}{_cell('Over 1,5', _pct(o15))}{_cell('Over 2,5', _pct(o25))}{_cell('Over 3,5', _pct(o35))}</div>")
+
+
+def _panel_counts(ctx, metric, unit) -> str:
+    pr = ctx.counts.get(metric)
+    if not pr:
+        return "<p class='muted'>Δεν υπάρχουν αρκετά δεδομένα για αυτή τη λίγκα.</p>"
+    body = (f"<div class='mp-xg'><div><small>{E(ctx.home)}</small><strong>{pr['exp_home']:.2f}</strong></div>"
+            f"<div class='mid'>σύνολο<br><strong>{pr['exp_total']:.2f}</strong></div>"
+            f"<div><small>{E(ctx.away)}</small><strong>{pr['exp_away']:.2f}</strong></div></div>"
+            + _bar(pr["exp_home"], pr["exp_away"]))
+    lines = sorted(pr["lines"].items())
+    near = sorted(lines, key=lambda kv: abs(kv[0] - pr["exp_total"]))[:5]
+    body += "<div class='mp-g'>" + "".join(_cell(f"Over {l:g}".replace(".", ","), _pct(p)) for l, p in sorted(near)) + "</div>"
+    if metric == "cards" and ctx.referee:
+        info = None
+        try:
+            cmod = (getattr(ctx, "_models", None) or {}).get("counts", {}).get("cards")
+            info = cmod.referee_info(ctx.referee) if cmod else None
+        except Exception:
+            info = None
+        body += (f"<p class='muted'>Διαιτητής: <b>{E(ctx.referee)}</b>"
+                 + (f" · {info['avg']:.1f} πόντοι κράτησης/αγώνα σε {info['games']} αγώνες" if info else "") + "</p>")
+    body += f"<p class='muted'>{unit}: εκτίμηση μοντέλου, όχι εγγύηση.</p>"
+    return body
+
+
+def build(cands, cfg, now, models=None) -> str:
+    """Επιστρέφει το HTML της καρτέλας «Αγώνες» (ή μήνυμα αν δεν υπάρχουν αγώνες)."""
+    tz = ZoneInfo(cfg["timezone"])
+    ctxs = [c for c in (cands.get("contexts") or {}).values() if c.sport == "football" and getattr(c, "mat", None) is not None]
+    if not ctxs:
+        return "<div class='card'><p class='muted'>Δεν υπάρχουν ποδοσφαιρικοί αγώνες με πλήρη ανάλυση για σήμερα.</p></div>"
+    cm = (models or {}).get("counts", {})
+    ctxs.sort(key=lambda c: (c.lg["name"], c.m["kickoff"]))
+    by_lg = defaultdict(list)
+    for c in ctxs:
+        by_lg[c.lg["name"]].append(c)
+    out = ["<div class='card mp-intro'><h3>⚽ Ανάλυση αγώνων</h3><p class='muted'>Εκτιμήσεις των δικών μας μοντέλων για κάθε αγώνα. "
+           "Το ποσοστό δεν είναι εγγύηση: ακόμα και ένα 75% χάνει 1 στις 4 φορές.</p></div>"]
+    for lg, items in by_lg.items():
+        out.append(f"<h4 class='mp-lg'>{E(lg)}</h4>")
+        for c in items:
+            m = c.m
+            t = parse_iso(m["kickoff"]).astimezone(tz).strftime("%H:%M")
+            best = _players(cands, m["match_id"])
+            c._models = models or {}
+            pg = f"{c.exp}" if getattr(c, "exp", "") else ""
+            panels = {
+                "gen": _panel_general(c, c.mat),
+                "cor": _panel_counts(c, "corners", "Κόρνερ"),
+                "car": _panel_counts(c, "cards", "Κάρτες"),
+                "pl": ("<h5>Πιθανοί σκόρερ</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'GOAL')}</div>" for tm in (c.home, c.away))
+                       + "<h5>Σουτ στην εστία</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'SOT')}</div>" for tm in (c.home, c.away))),
+            }
+            names = (("gen", "Γενικά"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες"))
+            tabs = "".join(f"<button data-mp='{k}' aria-selected='{str(i == 0).lower()}'>{n}</button>" for i, (k, n) in enumerate(names))
+            body = "".join(f"<div class='mp-pane' data-mp='{k}'{'' if i == 0 else ' hidden'}>{panels[k]}</div>" for i, (k, _) in enumerate(names))
+            form_h, form_a = _form(getattr(c, "form_home_v", None) or c.form_home), _form(getattr(c, "form_away_v", None) or c.form_away)
+            out.append(
+                f"<details class='card mp-match'><summary><span class='mp-t'>{t}</span><span class='mp-n'><b>{E(c.home)}</b> – <b>{E(c.away)}</b></span>"
+                f"<span class='mp-x'>{E(pg)}</span></summary>"
+                f"<div class='mp-form'><span>{form_h}</span><span>{form_a}</span></div>"
+                f"<div class='mp-tabs'>{tabs}</div>{body}</details>")
+    return "".join(out)
+
+
+JS = """
+document.addEventListener('click',function(e){var b=e.target.closest('.mp-tabs button');if(!b)return;var d=b.closest('.mp-match');
+d.querySelectorAll('.mp-tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
+d.querySelectorAll('.mp-pane').forEach(function(p){p.hidden=(p.getAttribute('data-mp')!==b.getAttribute('data-mp'))});});
+"""

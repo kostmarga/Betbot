@@ -101,43 +101,100 @@ def _panel_counts(ctx, metric, unit) -> str:
     return body
 
 
+def _badge(cands, mid, cfg) -> str:
+    """Περνά ο αγώνας τους αυστηρούς κανόνες μας για δελτίο (όρια του «Προτεινόμενου»); Μόνο ενημερωτικό, δεν επηρεάζει τα δελτία."""
+    rc = (cfg.get("lists") or {}).get("recommended") or {}
+    pmin, omax = rc.get("min_leg_prob", 0.65), rc.get("max_leg_odds", 1.9)
+    omin = (cfg.get("selection") or {}).get("min_odds", 1.15)
+    ok = [c for c in cands.get("with_odds") or [] if c["match_id"] == mid and c.get("odds") and c["p"] >= pmin and omin <= c["odds"] <= omax]
+    if not ok:
+        return "<div class='mp-badge no'>ℹ️ Πληροφορία μόνο: κανένα σκέλος δεν περνά τους αυστηρούς κανόνες μας για δελτίο.</div>"
+    c = max(ok, key=lambda x: x["p"])
+    return f"<div class='mp-badge yes'>✅ Περνά τους κανόνες μας: {E(c['label'])} · {_pct(c['p'])} · απόδοση {c['odds']:.2f}</div>"
+
+
+def _panel_basket(ctx) -> str:
+    from scipy.stats import norm
+    bp = ctx.bpred
+    ph = float(1 - norm.cdf(0, bp.margin, bp.sd_margin))
+    base = round(bp.total * 2) / 2
+    base = base if base % 1 else base + 0.5
+    cells = "".join(_cell(f"Over {l:g}".replace(".", ","), _pct(float(1 - norm.cdf(l, bp.total, bp.sd_total)))) for l in (base - 6, base - 3, base, base + 3, base + 6))
+    return (f"<div class='mp-1x2'><span style='flex:{ph:.3f}' class='a'>{E(ctx.home.split()[-1])} {_pct(ph)}</span>"
+            f"<span style='flex:{1 - ph:.3f}' class='b'>{E(ctx.away.split()[-1])} {_pct(1 - ph)}</span></div>"
+            f"<div class='mp-xg'><div><small>{E(ctx.home)}</small><strong>{bp.exp_home:.0f}</strong></div>"
+            f"<div class='mid'>σύνολο<br><strong>{bp.total:.0f}</strong></div><div><small>{E(ctx.away)}</small><strong>{bp.exp_away:.0f}</strong></div></div>"
+            f"<div class='mp-g'>{cells}</div><p class='muted'>Αναμενόμενη διαφορά {abs(bp.margin):.1f} πόντοι υπέρ {E(ctx.home if bp.margin >= 0 else ctx.away)}. Εκτίμηση μοντέλου, όχι εγγύηση.</p>")
+
+
+def _card(c_time, home, away, sub, form_html, body_html, badge) -> str:
+    return (f"<details class='card mp-match'><summary><span class='mp-t'>{c_time}</span><span class='mp-n'><b>{E(home)}</b> – <b>{E(away)}</b></span>"
+            f"<span class='mp-x'>{E(sub)}</span></summary>{badge}{form_html}{body_html}</details>")
+
+
+def _tabbed(names, panels) -> str:
+    tabs = "".join(f"<button data-mp='{k}' aria-selected='{str(i == 0).lower()}'>{n}</button>" for i, (k, n) in enumerate(names))
+    body = "".join(f"<div class='mp-pane' data-mp='{k}'{'' if i == 0 else ' hidden'}>{panels[k]}</div>" for i, (k, _) in enumerate(names))
+    return f"<div class='mp-tabs'>{tabs}</div>{body}"
+
+
+def _skipped_body(sk) -> str:
+    o = sk.get("odds") or {}
+    price = lambda k: (f"{o[k]:.2f}" if k in o else "–")
+    if "1X2|1|None" in o:
+        cells = _cell("1", price("1X2|1|None")) + _cell("Χ", price("1X2|X|None")) + _cell("2", price("1X2|2|None"))
+    elif "ML|HOME|None" in o:
+        cells = _cell("Έδρα", price("ML|HOME|None")) + _cell("Φιλοξ.", price("ML|AWAY|None"))
+    else:
+        cells = ""
+    return (f"<div class='mp-pane'><p class='muted'>Λίγα δεδομένα για αυτή την ομάδα ή λίγκα: το μοντέλο μας δεν δίνει πρόβλεψη. "
+            f"Δείχνουμε μόνο τις τιμές της αγοράς (πληροφορία, όχι πρόταση).</p><div class='mp-g'>{cells}</div></div>")
+
+
 def build(cands, cfg, now, models=None) -> str:
     """Επιστρέφει το HTML της καρτέλας «Αγώνες» (ή μήνυμα αν δεν υπάρχουν αγώνες)."""
     tz = ZoneInfo(cfg["timezone"])
-    ctxs = [c for c in (cands.get("contexts") or {}).values() if c.sport == "football" and getattr(c, "mat", None) is not None]
-    if not ctxs:
-        return "<div class='card'><p class='muted'>Δεν υπάρχουν ποδοσφαιρικοί αγώνες με πλήρη ανάλυση για σήμερα.</p></div>"
-    cm = (models or {}).get("counts", {})
-    ctxs.sort(key=lambda c: (c.lg["name"], c.m["kickoff"]))
+    items = []          # (λίγκα, ώρα, html)
+    for c in (cands.get("contexts") or {}).values():
+        m = c.m
+        t = parse_iso(m["kickoff"]).astimezone(tz).strftime("%H:%M")
+        try:
+            badge = _badge(cands, m["match_id"], cfg)
+            if c.sport == "football" and getattr(c, "mat", None) is not None:
+                c._models = models or {}
+                best = _players(cands, m["match_id"])
+                panels = {
+                    "gen": _panel_general(c, c.mat),
+                    "cor": _panel_counts(c, "corners", "Κόρνερ"),
+                    "car": _panel_counts(c, "cards", "Κάρτες"),
+                    "pl": ("<h5>Πιθανοί σκόρερ</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'GOAL')}</div>" for tm in (c.home, c.away))
+                           + "<h5>Σουτ στην εστία</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'SOT')}</div>" for tm in (c.home, c.away))),
+                }
+                fh, fa = _form(getattr(c, "form_home_v", None) or c.form_home), _form(getattr(c, "form_away_v", None) or c.form_away)
+                body = f"<div class='mp-form'><span>{fh}</span><span>{fa}</span></div>" + _tabbed((("gen", "Γενικά"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες")), panels)
+                items.append((c.lg["name"], m["kickoff"], _card(t, c.home, c.away, getattr(c, "exp", "") or "", "", body, badge)))
+            elif getattr(c, "bpred", None) is not None:
+                fh, fa = _form(c.form_home), _form(c.form_away)
+                body = f"<div class='mp-form'><span>{fh}</span><span>{fa}</span></div><div class='mp-pane'>{_panel_basket(c)}</div>"
+                items.append((c.lg["name"], m["kickoff"], _card(t, c.home, c.away, getattr(c, "exp", "") or "", "", body, badge)))
+        except Exception as e:      # ένας προβληματικός αγώνας δεν πρέπει να χαλάει την καρτέλα
+            import logging
+            logging.getLogger("betbot").warning("Κάρτα αγώνα %s: %s", m.get("match_id"), e)
+    for sk in cands.get("skipped") or []:
+        m = sk["m"]
+        t = parse_iso(m["kickoff"]).astimezone(tz).strftime("%H:%M")
+        badge = "<div class='mp-badge no'>ℹ️ Πληροφορία μόνο: χωρίς μοντέλο, δεν μπαίνει σε δελτία.</div>"
+        items.append((sk["lg"]["name"], m["kickoff"], _card(t, m["home"], m["away"], "λίγα δεδομένα", "", _skipped_body(sk), badge)))
+    if not items:
+        return "<div class='card'><p class='muted'>Δεν υπάρχουν αγώνες για σήμερα.</p></div>"
+    items.sort(key=lambda x: (x[0], x[1]))
     by_lg = defaultdict(list)
-    for c in ctxs:
-        by_lg[c.lg["name"]].append(c)
-    out = ["<div class='card mp-intro'><h3>⚽ Ανάλυση αγώνων</h3><p class='muted'>Εκτιμήσεις των δικών μας μοντέλων για κάθε αγώνα. "
-           "Το ποσοστό δεν είναι εγγύηση: ακόμα και ένα 75% χάνει 1 στις 4 φορές.</p></div>"]
-    for lg, items in by_lg.items():
-        out.append(f"<h4 class='mp-lg'>{E(lg)}</h4>")
-        for c in items:
-            m = c.m
-            t = parse_iso(m["kickoff"]).astimezone(tz).strftime("%H:%M")
-            best = _players(cands, m["match_id"])
-            c._models = models or {}
-            pg = f"{c.exp}" if getattr(c, "exp", "") else ""
-            panels = {
-                "gen": _panel_general(c, c.mat),
-                "cor": _panel_counts(c, "corners", "Κόρνερ"),
-                "car": _panel_counts(c, "cards", "Κάρτες"),
-                "pl": ("<h5>Πιθανοί σκόρερ</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'GOAL')}</div>" for tm in (c.home, c.away))
-                       + "<h5>Σουτ στην εστία</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'SOT')}</div>" for tm in (c.home, c.away))),
-            }
-            names = (("gen", "Γενικά"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες"))
-            tabs = "".join(f"<button data-mp='{k}' aria-selected='{str(i == 0).lower()}'>{n}</button>" for i, (k, n) in enumerate(names))
-            body = "".join(f"<div class='mp-pane' data-mp='{k}'{'' if i == 0 else ' hidden'}>{panels[k]}</div>" for i, (k, _) in enumerate(names))
-            form_h, form_a = _form(getattr(c, "form_home_v", None) or c.form_home), _form(getattr(c, "form_away_v", None) or c.form_away)
-            out.append(
-                f"<details class='card mp-match'><summary><span class='mp-t'>{t}</span><span class='mp-n'><b>{E(c.home)}</b> – <b>{E(c.away)}</b></span>"
-                f"<span class='mp-x'>{E(pg)}</span></summary>"
-                f"<div class='mp-form'><span>{form_h}</span><span>{form_a}</span></div>"
-                f"<div class='mp-tabs'>{tabs}</div>{body}</details>")
+    for lg, _k, h in items:
+        by_lg[lg].append(h)
+    out = ["<div class='card mp-intro'><h3>⚽ Ανάλυση αγώνων</h3><p class='muted'>Εκτιμήσεις των δικών μας μοντέλων για όλους τους αγώνες της ημέρας. "
+           "Είναι πληροφορία δίπλα στα δελτία, δεν τα αλλάζει. Το ποσοστό δεν είναι εγγύηση: ακόμα και ένα 75% χάνει 1 στις 4 φορές.</p></div>"]
+    for lg, hs in by_lg.items():
+        out.append(f"<h4 class='mp-lg'>{E(lg)}</h4>" + "".join(hs))
     return "".join(out)
 
 

@@ -227,12 +227,20 @@ def build(cands, cfg, now, models=None) -> str:
         by_lg[lg].append(h)
     out = ["<div class='card mp-intro'><h3>⚽ Ανάλυση αγώνων</h3><p class='muted'>Εκτιμήσεις των δικών μας μοντέλων για όλους τους αγώνες της ημέρας. "
            "Είναι πληροφορία δίπλα στα δελτία, δεν τα αλλάζει. Το ποσοστό δεν είναι εγγύηση: ακόμα και ένα 75% χάνει 1 στις 4 φορές.</p></div>"]
+    if len(by_lg) > 1:      # φίλτρο λίγκας: μόνο όταν υπάρχουν πολλές λίγκες
+        chips = "<button type='button' data-f='' aria-selected='true'>Όλες (%d)</button>" % sum(len(v) for v in by_lg.values())
+        chips += "".join(f"<button type='button' data-f='{E(lg)}' aria-selected='false'>{E(lg)} ({len(hs)})</button>" for lg, hs in by_lg.items())
+        out.append(f"<div class='chipnav mp-filter'>{chips}</div>")
     for lg, hs in by_lg.items():
-        out.append(f"<h4 class='mp-lg'>{E(lg)}</h4>" + "".join(hs))
+        a = E(lg)
+        out.append(f"<h4 class='mp-lg' data-lg='{a}'>{a}</h4>" + "".join(h.replace("<details", f"<details data-lg='{a}'", 1) for h in hs))
     return "".join(out)
 
 
 JS = """
+document.addEventListener('click',function(e){var b=e.target.closest('.mp-filter button');if(!b)return;var f=b.getAttribute('data-f');
+b.parentNode.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
+var root=b.closest('.tab,section,main')||document;root.querySelectorAll('[data-lg]').forEach(function(n){n.hidden=(f!==''&&n.getAttribute('data-lg')!==f)});});
 document.addEventListener('click',function(e){var b=e.target.closest('.mp-tabs button');if(!b)return;var d=b.closest('.mp-match');
 d.querySelectorAll('.mp-tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
 d.querySelectorAll('.mp-pane').forEach(function(p){p.hidden=(p.getAttribute('data-mp')!==b.getAttribute('data-mp'))});});

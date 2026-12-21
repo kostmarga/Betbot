@@ -86,6 +86,27 @@ def _plist(best, team, prop, n=3) -> str:
         for pl, (p, conf) in rows)
 
 
+def _h2h_standings(ctx) -> str:
+    """Μεταξύ τους (τελευταίες συναντήσεις από το ιστορικό μας) και θέση στη βαθμολογία. Πληροφορία μόνο."""
+    out = ""
+    try:
+        st = []
+        for tm in (ctx.home, ctx.away):
+            r = ctx.db.standing_for(ctx.m["league"], tm)
+            if r and r.get("rank"):
+                st.append(f"{E(tm)}: {int(r['rank'])}η θέση, {r['points']:g} β. ({int(r['played'])} αγ., {int(r['gf'])}-{int(r['ga'])})")
+        if st:
+            out += "<h5>Βαθμολογία</h5><p class='muted'>" + "<br>".join(st) + "</p>"
+    except Exception:
+        pass
+    hh = (getattr(ctx, "h2h", None) or [])[:5]
+    if hh:
+        w = sum(1 for m in hh if m["gf"] > m["ga"]); d = sum(1 for m in hh if m["gf"] == m["ga"]); l = len(hh) - w - d
+        rows = "".join(f"<div class='mp-p'><span>{E(m['home'])} – {E(m['away'])}</span><b>{E(m['score'])}</b><em>{E(m['date'])}</em></div>" for m in hh)
+        out += (f"<h5>Μεταξύ τους (τελευταία {len(hh)})</h5><p class='muted'>{E(ctx.home)}: {w} νίκες · {d} ισοπαλίες · {l} ήττες</p>" + rows)
+    return out
+
+
 def _panel_general(ctx, mat) -> str:
     g = np.add.outer(np.arange(mat.shape[0]), np.arange(mat.shape[1]))
     p1, px, p2 = float(np.tril(mat, -1).sum()), float(np.trace(mat)), float(np.triu(mat, 1).sum())
@@ -196,7 +217,7 @@ def build(cands, cfg, now, models=None) -> str:
                 c._models = models or {}
                 best = _players(c, (models or {}).get("players"))
                 panels = {
-                    "gen": _panel_general(c, c.mat),
+                    "gen": _panel_general(c, c.mat) + _h2h_standings(c),
                     "cor": _panel_counts(c, "corners", "Κόρνερ"),
                     "car": _panel_counts(c, "cards", "Κάρτες"),
                     "sh": _panel_extra(c, "shots", "Σουτ", models) + "<h5>Σουτ στην εστία</h5>" + _panel_extra(c, "sot", "Σουτ στην εστία", models),

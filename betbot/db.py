@@ -109,6 +109,14 @@ CREATE TABLE IF NOT EXISTS team_stats (
 );
 CREATE INDEX IF NOT EXISTS ix_ts_team ON team_stats(team, kickoff);
 
+-- Γκολ ανά ημίχρονο (ESPN summary header.linescores)· NULL = δεν υπάρχει στην πηγή (δεν ξαναρωτάμε)
+CREATE TABLE IF NOT EXISTS half_stats (
+    match_id TEXT PRIMARY KEY,
+    league   TEXT NOT NULL,
+    kickoff  TEXT NOT NULL,
+    home_h1  INTEGER, away_h1 INTEGER, home_h2 INTEGER, away_h2 INTEGER
+);
+
 -- Στατιστικά παίκτη ανά αγώνα
 CREATE TABLE IF NOT EXISTS player_stats (
     event_key  TEXT NOT NULL,
@@ -475,6 +483,23 @@ class DB:
                 SELECT match_id FROM team_stats WHERE source = 'espn' AND corners IS NOT NULL GROUP BY match_id
                 HAVING SUM(corners = 0 AND COALESCE(shots, 0) >= 6) >= 1 OR (COUNT(*) = 2 AND SUM(corners) = 0))""").rowcount
         return n
+
+    def has_half(self, match_id) -> bool:
+        return self.conn.execute("SELECT 1 FROM half_stats WHERE match_id=?", (match_id,)).fetchone() is not None
+
+    def upsert_half(self, match_id, league, kickoff, h1h, h1a, h2h, h2a):
+        with self.tx() as c:
+            c.execute("INSERT OR REPLACE INTO half_stats(match_id,league,kickoff,home_h1,away_h1,home_h2,away_h2) VALUES(?,?,?,?,?,?,?)",
+                      (match_id, league, kickoff, h1h, h1a, h2h, h2a))
+
+    def half_share(self, league=None):
+        """(μερίδιο γκολ 1ου ημιχρόνου, αριθμός αγώνων) για λίγκα (ή όλες αν league=None)· μόνο αγώνες με πλήρη γκολ και τα δύο ημίχρονα."""
+        q = "SELECT COALESCE(SUM(home_h1+away_h1),0), COALESCE(SUM(home_h1+away_h1+home_h2+away_h2),0), COUNT(*) FROM half_stats WHERE home_h1 IS NOT NULL AND home_h2 IS NOT NULL"
+        p = []
+        if league:
+            q += " AND league=?"; p.append(league)
+        g1, gt, n = self.conn.execute(q, p).fetchone()
+        return ((g1 / gt) if gt else None), int(n)
 
     def team_stats_for_match(self, match_id):
         return [dict(r) for r in self.conn.execute("SELECT * FROM team_stats WHERE match_id=?", (match_id,))]

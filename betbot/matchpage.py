@@ -10,6 +10,7 @@ import html
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
+import math
 import numpy as np
 
 from .util import parse_iso
@@ -105,6 +106,34 @@ def _h2h_standings(ctx) -> str:
         rows = "".join(f"<div class='mp-p'><span>{E(m['home'])} – {E(m['away'])}</span><b>{E(m['score'])}</b><em>{E(m['date'])}</em></div>" for m in hh)
         out += (f"<h5>Μεταξύ τους (τελευταία {len(hh)})</h5><p class='muted'>{E(ctx.home)}: {w} νίκες · {d} ισοπαλίες · {l} ήττες</p>" + rows)
     return out
+
+
+def _panel_half(ctx, mat) -> str:
+    """Ημίχρονα: το μερίδιο γκολ του 1ου ημιχρόνου το μετράμε από τους δικούς μας αγώνες (ESPN linescores), ΟΧΙ υπόθεση.
+    Λίγκα με ≥100 αγώνες· αλλιώς όλες οι λίγκες με ≥300· αλλιώς μήνυμα ότι συγκεντρώνουμε δεδομένα. Κόρνερ/σουτ/κάρτες ανά ημίχρονο δεν υπάρχουν στην πηγή."""
+    try:
+        sh, n = ctx.db.half_share(ctx.m["league"])
+        scope = "στη λίγκα"
+        if sh is None or n < 100:
+            sh, n = ctx.db.half_share(None)
+            scope = "σε όλες τις λίγκες μας"
+            if sh is None or n < 300:
+                return f"<p class='muted'>Συγκεντρώνουμε δεδομένα ημιχρόνου από τους αγώνες μας ({n} μέχρι στιγμής)· θα εμφανιστεί όταν έχουμε αρκετούς για αξιόπιστο μέτρημα.</p>"
+    except Exception:
+        return "<p class='muted'>Δεν υπάρχουν δεδομένα ημιχρόνου.</p>"
+    i = np.arange(mat.shape[0]); j = np.arange(mat.shape[1])
+    eh, ea = float((mat.sum(axis=1) * i).sum()), float((mat.sum(axis=0) * j).sum())
+    l1h, l1a = sh * eh, sh * ea
+    l1, l2 = l1h + l1a, (1 - sh) * (eh + ea)
+    o05 = 1 - math.exp(-l1)
+    o15 = 1 - math.exp(-l1) * (1 + l1)
+    return (f"<div class='mp-xg'><div><small>{E(ctx.home)} 1ο ημ.</small><strong>{l1h:.2f}</strong></div>"
+            f"<div class='mid'>1ο ημ.<br><strong>{l1:.2f}</strong><br><small>2ο: {l2:.2f}</small></div>"
+            f"<div><small>{E(ctx.away)} 1ο ημ.</small><strong>{l1a:.2f}</strong></div></div>"
+            f"<div class='mp-g'>{_cell('Γκολ 1ου ημ. (Over 0,5)', _pct(o05))}{_cell('Over 1,5 στο 1ο ημ.', _pct(o15))}"
+            f"{_cell('Μερίδιο γκολ 1ου ημ.', _pct(sh))}</div>"
+            f"<p class='muted'>Το μερίδιο των γκολ στο 1ο ημίχρονο μετρήθηκε {scope} ({n} αγώνες). Οι εκτιμήσεις είναι πολλαπλασιασμός των αναμενόμενων γκολ του αγώνα με αυτό το μερίδιο, όχι ξεχωριστό μοντέλο. "
+            f"Κόρνερ, σουτ και κάρτες ανά ημίχρονο δεν τις έχουμε από την πηγή.</p>")
 
 
 def _panel_general(ctx, mat) -> str:
@@ -237,6 +266,7 @@ def build(cands, cfg, now, models=None) -> str:
                 best = _players(c, (models or {}).get("players"))
                 panels = {
                     "gen": _panel_general(c, c.mat) + _h2h_standings(c),
+                    "ht": _panel_half(c, c.mat),
                     "cor": _panel_counts(c, "corners", "Κόρνερ"),
                     "car": _panel_counts(c, "cards", "Κάρτες"),
                     "sh": _panel_extra(c, "shots", "Σουτ", models) + "<h5>Σουτ στην εστία</h5>" + _panel_extra(c, "sot", "Σουτ στην εστία", models),
@@ -245,7 +275,7 @@ def build(cands, cfg, now, models=None) -> str:
                            + "<h5>Πιθανή κάρτα</h5>" + "".join(f"<div class='mp-team'><b>{E(tm)}</b>{_plist(best, tm, 'CARD')}</div>" for tm in (c.home, c.away))),
                 }
                 fh, fa = _form(getattr(c, "form_home_v", None) or c.form_home), _form(getattr(c, "form_away_v", None) or c.form_away)
-                body = f"<div class='mp-form'><span>{fh}</span><span>{fa}</span></div>" + _tabbed((("gen", "Γενικά"), ("sh", "Σουτ"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες")), panels)
+                body = f"<div class='mp-form'><span>{fh}</span><span>{fa}</span></div>" + _tabbed((("gen", "Γενικά"), ("ht", "Ημίχρονα"), ("sh", "Σουτ"), ("cor", "Κόρνερ"), ("car", "Κάρτες"), ("pl", "Παίκτες")), panels)
                 items.append((c.lg["name"], m["kickoff"], _card(t, c.home, c.away, getattr(c, "exp", "") or "", "", body, badge)))
             elif getattr(c, "bpred", None) is not None:
                 fh, fa = _form(c.form_home), _form(c.form_away)

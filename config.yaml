@@ -161,6 +161,7 @@ collectors:
     enabled: true                       # εφεδρικά στατιστικά (κόρνερ/κάρτες/σουτ) αν το Sofascore μπλοκάρει
     lookback_days: 120
     max_calls_per_run: 400
+    half_calls_per_run: 150               # γκολ ανά ημίχρονο (σταδιακό backfill, για την καρτέλα «Αγώνες»)
   history_backfill:
     enabled: true                       # παλιό ιστορικό NBA/NFL για H2H/φόρμα στο «γιατί» (τελευταίοι 10)· σταδιακά, κάθε ομάδα×σεζόν μία φορά
     max_calls_per_run: 40

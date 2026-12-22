@@ -75,7 +75,31 @@ class EspnStatsCollector(Collector):
             except Exception as e:
                 ctx.db.mark_cached(key, iso(ctx.now), ok=False)
                 skipped += 1
-        return f"{done} αγώνες με στατιστικά" + (f", {skipped} για επόμενη εκτέλεση/αποτυχίες" if skipped else "")
+        half = self._half_backfill(ctx, leagues, since, int(cc.get("half_calls_per_run", 150)))
+        return f"{done} αγώνες με στατιστικά, {half} με ημίχρονα" + (f", {skipped} για επόμενη εκτέλεση/αποτυχίες" if skipped else "")
+
+    def _half_backfill(self, ctx, leagues, since, budget) -> int:
+        """Γκολ ανά ημίχρονο από το ESPN summary (header.competitions[0].competitors[].linescores = [1ο, 2ο])· σταδιακά, budget κλήσεις ανά εκτέλεση.
+        Αν δεν υπάρχουν γραμμές (π.χ. κύπελλο με παράταση), γράφουμε NULL για να μην ξαναρωτάμε."""
+        n = 0
+        for m in ctx.db.matches(sport="football", status="finished", since=since):
+            if n >= budget:
+                break
+            if not m["match_id"].startswith("espn:") or m["league"] not in leagues or ctx.db.has_half(m["match_id"]):
+                continue
+            try:
+                data, _ = http_get(URL.format(league=leagues[m["league"]]["espn"]), params={"event": m["match_id"][5:]})
+                comp = ((data.get("header") or {}).get("competitions") or [{}])[0]
+                ls = {c.get("homeAway"): [_half_i((x or {}).get("displayValue")) for x in (c.get("linescores") or [])] for c in comp.get("competitors", [])}
+                h, a = ls.get("home") or [], ls.get("away") or []
+                if len(h) == 2 and len(a) == 2 and None not in h + a:
+                    ctx.db.upsert_half(m["match_id"], m["league"], m["kickoff"], h[0], a[0], h[1], a[1])
+                else:
+                    ctx.db.upsert_half(m["match_id"], m["league"], m["kickoff"], None, None, None, None)
+                n += 1
+            except Exception:
+                continue            # δίκτυο/όριο: ξαναδοκιμάζουμε στην επόμενη εκτέλεση
+        return n
 
     def _one(self, ctx, lg, m, key):
         data, _ = http_get(URL.format(league=lg["espn"]), params={"event": m["match_id"][5:]})
@@ -142,6 +166,13 @@ def _drop_suspect_corners(rows):
         for r in rows:
             r.corners = r.shots = r.sot = r.fouls = None
     return bad
+
+
+def _half_i(v):
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def _i(v):

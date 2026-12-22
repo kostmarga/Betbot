@@ -204,6 +204,25 @@ def _panel_extra(ctx, metric, title, models) -> str:
             f"<p class='muted'>{title}: εκτίμηση μοντέλου, όχι εγγύηση.</p>")
 
 
+def _top_picks(cands, cfg, tz, n=5) -> str:
+    """Οι ισχυρότερες επιλογές της ημέρας που περνούν τους κανόνες μας (ίδια όρια με το ✅): μία ανά αγώνα. Πληροφορία μόνο."""
+    rc = (cfg.get("lists") or {}).get("recommended") or {}
+    pmin, omax = rc.get("min_leg_prob", 0.65), rc.get("max_leg_odds", 1.9)
+    omin = (cfg.get("selection") or {}).get("min_odds", 1.15)
+    best = {}
+    for c in cands.get("with_odds") or []:
+        if not c.get("odds") or "recommended" in (c.get("blocked") or ()) or not (c["p"] >= pmin and omin <= c["odds"] <= omax):
+            continue
+        if c["match_id"] not in best or c["p"] > best[c["match_id"]]["p"]:
+            best[c["match_id"]] = c
+    top = sorted(best.values(), key=lambda c: -c["p"])[:n]
+    if not top:
+        return ""
+    rows = "".join(f"<div class='mp-p'><span>{E(c['home'])} – {E(c['away'])}<br><em>{E(c['label'])} · απόδοση {c['odds']:.2f}</em></span><b>{_pct(c['p'])}</b></div>" for c in top)
+    return ("<div class='card'><h3>⭐ Οι ισχυρότερες επιλογές της ημέρας</h3><p class='muted'>Μία ανά αγώνα, από όσες περνούν τους αυστηρούς κανόνες μας "
+            "(πιθανότητα ≥65%, απόδοση 1,15–1,9). Πληροφορία: δεν αλλάζει τα δελτία και το ποσοστό δεν είναι εγγύηση.</p>" + rows + "</div>")
+
+
 def build(cands, cfg, now, models=None) -> str:
     """Επιστρέφει το HTML της καρτέλας «Αγώνες» (ή μήνυμα αν δεν υπάρχουν αγώνες)."""
     tz = ZoneInfo(cfg["timezone"])
@@ -248,6 +267,7 @@ def build(cands, cfg, now, models=None) -> str:
         by_lg[lg].append(h)
     out = ["<div class='card mp-intro'><h3>⚽ Ανάλυση αγώνων</h3><p class='muted'>Εκτιμήσεις των δικών μας μοντέλων για όλους τους αγώνες της ημέρας. "
            "Είναι πληροφορία δίπλα στα δελτία, δεν τα αλλάζει. Το ποσοστό δεν είναι εγγύηση: ακόμα και ένα 75% χάνει 1 στις 4 φορές.</p></div>"]
+    out.append(_top_picks(cands, cfg, tz))
     if len(by_lg) > 1:      # φίλτρο λίγκας: μόνο όταν υπάρχουν πολλές λίγκες
         chips = "<button type='button' data-f='' aria-selected='true'>Όλες (%d)</button>" % sum(len(v) for v in by_lg.values())
         chips += "".join(f"<button type='button' data-f='{E(lg)}' aria-selected='false'>{E(lg)} ({len(hs)})</button>" for lg, hs in by_lg.items())

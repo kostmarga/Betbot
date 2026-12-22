@@ -13,13 +13,13 @@ from zoneinfo import ZoneInfo
 
 from .util import parse_iso, slip_day, sport_day
 
-LISTS = ["morning", "recommended", "safe", "x10", "x30", "x100", "duo", "overs", "btts", "nba_pts", "combo", "corners", "cards",
+LISTS = ["morning", "recommended", "top2", "safe", "x10", "x30", "x100", "duo", "overs", "btts", "nba_pts", "corners", "cards",
          "fair_corners", "fair_cards", "fair_throw_ins", "fair_players"]
-NAMES = {"morning": "☀️ Πρωινό", "recommended": "⭐ Προτεινόμενο", "safe": "Safe", "x10": "🎯 10+", "x30": "🔥 30+", "x100": "🎰 100+", "duo": "🎲 Δίδυμο 5–10",
+NAMES = {"morning": "☀️ Πρωινό", "recommended": "⭐ Προτεινόμενο", "top2": "🎯 Top2", "safe": "Safe", "x10": "🎯 10+", "x30": "🔥 30+", "x100": "🎰 100+", "duo": "🎲 Δίδυμο 5–10",
          "overs": "Over", "btts": "BTTS", "nba_pts": "🏀 Πόντοι NBA", "corners": "🚩 Κόρνερ", "cards": "🟨 Κάρτες", "combo": "🔀 Συνδυαστικό", "fair_corners": "🚩 Κόρνερ", "fair_cards": "🟨 Κάρτες",
          "fair_throw_ins": "↔️ Πλάγια", "fair_players": "👤 Παίκτες"}
-TAB_LIST = {"morning": "morning", "recommended": "recommended", "safe": "safe", "x10": "x10", "x30": "x30", "x100": "x100", "duo": "duo", "overs": "overs", "btts": "btts", "nba_pts": "nba_pts",
-            "combo": "combo", "corners": "fair_corners", "cards": "fair_cards", "throw_ins": "fair_throw_ins",
+TAB_LIST = {"morning": "morning", "recommended": "recommended", "top2": "top2", "safe": "safe", "x10": "x10", "x30": "x30", "x100": "x100", "duo": "duo", "overs": "overs", "btts": "btts", "nba_pts": "nba_pts",
+            "corners": "fair_corners", "cards": "fair_cards", "throw_ins": "fair_throw_ins",
             "players": "fair_players"}
 _LEGACY = re.compile(r"-\d+$")
 

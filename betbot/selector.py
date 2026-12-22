@@ -625,7 +625,7 @@ def tier_cfg(cfg, tier):
     c = copy.deepcopy(cfg)
     d = float(t.get("leg_prob_delta", 0))
     for name, lst in c["lists"].items():
-        if name in ("x10", "x30", "x100", "duo", "morning"):
+        if name in ("x10", "x30", "x100", "duo", "top2", "morning"):
             continue            # λαχεία: το όριο σκέλους ΔΕΝ χαλαρώνει στο «Χαμηλή πιθανότητα» (28/11/2026: δελτίο 100+ με σκέλη ~58% δεν ήταν «safe»)
         if isinstance(lst, dict) and "min_leg_prob" in lst:
             lst["min_leg_prob"] = round(min(0.92, max(0.45, lst["min_leg_prob"] + d)), 3)
@@ -674,6 +674,14 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
              and rc["single_min_odds"] <= c["odds"] <= rc["single_max_odds"] and c["match_id"] not in used]
     singles = sorted(spool, key=lambda c: -(c["p"] * 0.7 + (c["edge"] or 0) * 0.3))
     out["recommended"] = {"slip": slip, "single": singles[0] if singles else None}
+
+    # 🎯 Top2 «πιο δυνατά παιχνίδια» (22/12/2026, από το σκιώδες top2): ακριβώς 2 σκέλη με p ≥ 70%, ίδιοι κανόνες φίλτρου με το Προτεινόμενο
+    tc = L.get("top2")
+    if tc:
+        tpool = [c for c in ok if not_blocked(c, "recommended") and c["p"] >= tc["min_leg_prob"] and c["odds"] <= tc.get("max_leg_odds", rc["max_leg_odds"])]
+        out["top2"] = {"slip": build_slip(tpool, tc["min_total"], tc["max_total"], tc["min_legs"], tc["max_legs"], cfg, max_basket=max(tc.get("max_basketball_legs", 1), 2 if thin else 0))}
+    else:
+        out["top2"] = {"slip": None}
 
     # 🛡️ Safe: μεμονωμένα με την υψηλότερη πιθανότητα
     sc = L["safe"]
@@ -762,11 +770,7 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
                     slip["fair"] = True
         out[lid] = {"picks": allp[:x["count"]], "slip": slip}
 
-    # 🔀 Συνδυαστικό: διαφορετικές αγορές
-    cc = L["combo"]
-    pool = [c for c in ok if not_blocked(c, "slips") and c["p"] >= cc.get("min_leg_prob", 0)]
-    out["combo"] = {"slip": None} if not (cc.get("enabled", True) or cc.get("shadow", False)) else {"slip": build_slip(pool, cc["min_total"], cc["max_total"], cc["min_legs"], cc["max_legs"], cfg,
-                                       require_families=cc["min_families"])}
+    # (Το Συνδυαστικό αφαιρέθηκε τελείως 22/12/2026: 64 σκιώδη κριθέντα, 12 νίκες έναντι 15,5, ROI −24%)
     return out
 
 

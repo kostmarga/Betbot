@@ -190,10 +190,7 @@ shadow:
   value:      # «δίκαιη τιμή»: μόνο σκέλη όπου η καλύτερη τιμή που βρήκαμε ≥ δίκαιη τιμή (value ≥ 0)· σε πολλές μέρες δεν θα βγει δελτίο, και αυτό είναι το ζητούμενο
     base: recommended
     selection: {min_edge: 0.0}
-  top2:       # «πιο δυνατά παιχνίδια»: μέχρι 2 σκέλη, πιθανότητα σκέλους ≥ 70%
-    base: recommended
-    lists:
-      recommended: {min_leg_prob: 0.70, min_total: 1.50, max_total: 2.20, min_legs: 2, max_legs: 2}
+  # top2: υιοθετήθηκε 22/12/2026 ως κανονική κατηγορία (lists.top2)· το ιστορικό shadow_top2 μένει στη βάση
 
   # ☀️ ΠΡΩΙΝΑ Over / BTTS (πείραμα 2/12/2026, σκιώδη: ΔΕΝ εμφανίζονται ως προτάσεις, κρίνονται στο παρασκήνιο). Ίδιο παράθυρο 10:00–17:00 και απόδοση >2,
   # αλλά μόνο μία οικογένεια αγορών. Αν μετά από 30+ δελτία πηγαίνουν καλά (επιτυχία κοντά στο αναμενόμενο), γίνονται κανονικές κατηγορίες.
@@ -244,6 +241,7 @@ lists:
   recommended: {min_total: 1.85, max_total: 2.30, min_legs: 2, max_legs: 3, min_leg_prob: 0.65,
                 max_leg_odds: 1.90, max_basketball_legs: 1, max_basketball_legs_thin: 2, thin_football_matches: 4, single_min_odds: 1.60, single_max_odds: 2.30,
                 single_min_prob: 0.65}
+  top2:        {min_leg_prob: 0.70, max_leg_odds: 1.90, min_total: 1.50, max_total: 2.20, min_legs: 2, max_legs: 2, max_basketball_legs: 1}   # 22/12/2026: υιοθετήθηκε από το σκιώδες top2 (30 κριθέντα, 22 νίκες έναντι 18,3, ROI +12%· μικρό δείγμα, paper) — «πιο δυνατά παιχνίδια»: 2 σκέλη ≥70%
   safe:        {count: 10, min_odds: 1.12, min_leg_prob: 0.75, min_total: 1.85, max_total: 2.30, min_legs: 2, max_legs: 4,
                 max_basketball_legs: 1}     # Safe ΔΕΛΤΙΟ (ο χρήστης παίζει μόνο δελτία)
   morning:     {enabled: true, min_leg_prob: 0.75, min_odds: 1.12, max_leg_odds: 1.70, min_total: 2.0, max_total: 6.0, min_legs: 3, max_legs: 5, max_basketball_legs: 99, objective: odds, from_hour: 10, to_hour: 17, require_sharp: true}   # ☀️ Πρωινό: ΜΟΝΟ αγώνες 10:00–17:00 Ελλάδας, ≥3 πολύ σίγουρα σκέλη (p≥75%) με Pinnacle, ΟΠΟΙΟΔΗΠΟΤΕ άθλημα, συνολική απόδοση >2 και ΟΣΟ ΤΟ ΔΥΝΑΤΟΝ ΜΕΓΑΛΥΤΕΡΗ (objective: odds, έως max_total)· αν δεν υπάρχουν, δεν βγαίνει δελτίο (αίτημα χρήστη 30/11/2026)
@@ -258,7 +256,6 @@ lists:
   cards:       {min_leg_prob: 0.60, count: 12, min_edge: 0.0, min_total: 2.5, max_total: 12, min_legs: 2, max_legs: 4, allow_probable: true}
   throw_ins:   {min_leg_prob: 0.55, count: 12, min_edge: 0.0, min_total: 2.5, max_total: 12, min_legs: 2, max_legs: 4, allow_probable: true}
   players:     {min_leg_prob: 0.55, count: 15, min_edge: 0.0, min_total: 2.5, max_total: 12, min_legs: 2, max_legs: 4, allow_probable: false}
-  combo:       {enabled: false, shadow: true, min_leg_prob: 0.62, min_total: 4, max_total: 8, min_legs: 2, max_legs: 4, min_families: 2}
 
 # ---------- Ταμείο (εμφανίζεται στο dashboard) ----------
 bankroll:

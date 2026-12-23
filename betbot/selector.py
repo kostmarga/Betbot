@@ -679,6 +679,8 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
     tc = L.get("top2")
     if tc:
         tpool = [c for c in ok if not_blocked(c, "recommended") and c["p"] >= tc["min_leg_prob"] and c["odds"] <= tc.get("max_leg_odds", rc["max_leg_odds"])]
+        if tc.get("require_value", False):       # 23/12/2026: μόνο σκέλη όπου η απόδοση δεν είναι κάτω από το σημείο ισορροπίας («αξίζει από»)
+            tpool = [c for c in tpool if c.get("min_play") is None or round(c["odds"], 2) >= round(c["min_play"], 2)]
         out["top2"] = {"slip": build_slip(tpool, tc["min_total"], tc["max_total"], tc["min_legs"], tc["max_legs"], cfg, max_basket=max(tc.get("max_basketball_legs", 1), 2 if thin else 0))}
     else:
         out["top2"] = {"slip": None}

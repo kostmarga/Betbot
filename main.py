@@ -421,7 +421,7 @@ def save_value_scan(db, cfg, now, cands):
         sid = f"{day}#shadow_vscan:{c['match_id']}:{c['market']}:{c['selection']}:{c.get('line')}"
         if any(f"#shadow_vscan:{c['match_id']}:" in r["slip_id"] for r in have):
             continue                      # ο αγώνας έχει ήδη καταγραφεί (κλειδωμένη η πρώτη τιμή)
-        if db.save_slip(sid, iso(now), "shadow_vscan", c["odds"], pm, 1.0, [slim(c)], keep_first=True, fresh_after=fresh_after) is not False:
+        if db.save_slip(sid, iso(now), "shadow_vscan", c["odds"], c["p_market"], 1.0, [slim(c)], keep_first=True, fresh_after=fresh_after) is not False:
             n += 1
     if n:
         log.info("Αναζήτηση αξίας: %d νέες επιλογές (σκιώδες πείραμα)", n)

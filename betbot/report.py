@@ -1722,7 +1722,7 @@ def _analysis_html(P, cfg, paper, st, goals, clv, extra_html="") -> str:
             return (f"<tr><td>{lab}</td><td>{v['n']}{opn}</td><td>{v['won']}</td><td>{v['exp']:.1f}</td><td>{v['won'] / v['n'] * 100:.0f}%</td>"
                     f"<td>{v['profit']:+.2f}€</td><td>{roi * 100:+.0f}%</td></tr>")
         G["more"].append("<div class='card'><h3>Κύρια vs Επιπλέον δελτία</h3><p class='muted'>Προτεινόμενο · Safe · Over, όλα τα επίπεδα, εικονικά 2€ ανά δελτίο. Τα επιπλέον (μόνο με εντελώς διαφορετικούς αγώνες από το κύριο) "
-                   "μετρούν ξεχωριστά εδώ για να φαίνεται αν αξίζουν· αν πηγαίνουν χειρότερα από όσο περιμέναμε, τα κλείνουμε.</p><div class='tbl'><table><thead><tr><th></th><th>Κριθέντα</th>"
+                   "μετρούν ξεχωριστά εδώ για να φαίνεται αν αξίζουν· πήγαν χειρότερα από όσο περιμέναμε, γι' αυτό σταμάτησαν στις 27/12/2026.</p><div class='tbl'><table><thead><tr><th></th><th>Κριθέντα</th>"
                    "<th>Πέρασαν</th><th>Αναμενόταν</th><th>Επιτυχία</th><th>Κέρδος</th><th>ROI</th></tr></thead><tbody>"
                    + _mrow("Κύρια", me["main"]) + _mrow("Επιπλέον", me["extra"]) + "</tbody></table></div></div>")
     try:

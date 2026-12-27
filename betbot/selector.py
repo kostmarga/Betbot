@@ -641,12 +641,25 @@ def thing_key(c) -> tuple:
     return (c["match_id"], c.get("family") or c.get("market"), c.get("selection"))
 
 
-def build_lists(cands: dict, cfg, exclude=None, exclude_things=None) -> dict:
+def contradicts(a, b) -> bool:
+    """Δύο σκέλη στον ΙΔΙΟ αγώνα που δεν γίνεται να κερδίσουν και τα δύο (π.χ. νίκη Spurs / νίκη Knicks, Over 2.5 / Under 2.5)."""
+    if a["match_id"] != b["match_id"] or a["market"] != b["market"] or a["selection"] == b["selection"]:
+        return False
+    if a["market"] in ("1X2", "ML", "BTTS", "CORNERS_MORE"):
+        return True
+    if {a["selection"], b["selection"]} == {"OVER", "UNDER"}:
+        over, under = (a, b) if a["selection"] == "OVER" else (b, a)
+        return over["line"] >= under["line"]
+    return False
+
+
+def build_lists(cands: dict, cfg, exclude=None, exclude_things=None, against=None) -> dict:
     """Όλες οι λίστες/δελτία της ημέρας. Επιστρέφει dict list_id -> περιεχόμενο.
-    exclude: σύνολο match_id που ΔΕΝ επιτρέπονται (π.χ. για «επιπλέον δελτίο» με εντελώς διαφορετικούς αγώνες από το κύριο)."""
-    if exclude or exclude_things:
+    exclude: σύνολο match_id που ΔΕΝ επιτρέπονται (π.χ. για «επιπλέον δελτίο» με εντελώς διαφορετικούς αγώνες από το κύριο).
+    against: σκέλη άλλων δελτίων της ημέρας· αποκλείονται οι αντίθετες επιλογές στον ίδιο αγώνα (27/12/2026)."""
+    if exclude or exclude_things or against:
         ex, et = set(exclude or ()), set(exclude_things or ())
-        okc = lambda c: c["match_id"] not in ex and thing_key(c) not in et
+        okc = lambda c: c["match_id"] not in ex and thing_key(c) not in et and not any(contradicts(c, l) for l in against or ())
         cands = {**cands, "with_odds": [c for c in cands["with_odds"] if okc(c)],
                  "fair": [c for c in cands["fair"] if okc(c)],
                  "props": [c for c in cands.get("props", []) if okc(c)]}

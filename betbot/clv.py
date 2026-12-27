@@ -38,10 +38,14 @@ def pinnacle_close_fair(hist, market, line, selection, ko):
 def value_summary(db, now) -> dict:
     """Σκιώδες πείραμα «αναζήτηση αξίας» (list_name shadow_vscan): n, κριθέντα, ROI (1 μονάδα), μέσο edge κατά την καταγραφή, CLV έναντι Pinnacle."""
     rows, edges, clvs = [], [], []
+    seen = set()              # ένα στοίχημα ανά αγώνα· πριν τις 27/12/2026 γράφονταν έως 6 γραμμές του ίδιου αγώνα και φούσκωναν το αποτέλεσμα
     for sl in db.slips():
         if sl.get("list_name") != "shadow_vscan" or not sl["legs"]:
             continue
         leg = sl["legs"][0]
+        if leg["match_id"] in seen:
+            continue
+        seen.add(leg["match_id"])
         m = db.get_match(leg["match_id"])
         if not m:
             continue

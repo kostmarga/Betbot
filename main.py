@@ -197,11 +197,13 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
         sat = saturated_matches(db, cfg, now, cat) | tier_used
         if not sat or not any(l["match_id"] in sat for l in sl["legs"]):
             return sl
+        strongest = cat in ((cfg.get("slip") or {}).get("strongest_lists") or ())
         try:
-            alt = (selector.build_lists(cands, cfg_t or cfg, exclude=sat).get(listkey) or {}).get("slip")
+            # Τα λαχεία (αίτημα χρήστη 27/12/2026) παίρνουν τους ΠΙΟ ΔΥΝΑΤΟΥΣ αγώνες, όχι όσους περίσσεψαν: πάνε κατευθείαν στους κανόνες πιο κάτω
+            alt = None if strongest else (selector.build_lists(cands, cfg_t or cfg, exclude=sat).get(listkey) or {}).get("slip")
             if alt:
                 return alt                        # δελτίο ΜΟΝΟ με αγώνες που δεν χρησιμοποιούν άλλες κατηγορίες
-            if not (cfg.get("slip") or {}).get("exclusive_fallback", True):
+            if not strongest and not (cfg.get("slip") or {}).get("exclusive_fallback", True):
                 return None
             # ΕΦΕΔΡΙΚΑ (αίτημα χρήστη 22/11/2026): αν δεν υπάρχουν άλλοι αγώνες για την κατηγορία, επιτρέπεται να ξαναχρησιμοποιηθούν οι ΚΑΛΥΤΕΡΟΙ αγώνες
             # άλλων κατηγοριών (με τα ίδια όρια πιθανότητας), με συνολικό όριο δελτίων ανά αγώνα (`slip.fallback_max_slips_per_match`)
@@ -392,8 +394,6 @@ def save_value_scan(db, cfg, now, cands):
     fresh_after = iso(datetime.strptime(day, "%Y-%m-%d").replace(hour=6, tzinfo=tz_))
     have = db.conn.execute("SELECT slip_id FROM slips WHERE list_name='shadow_vscan' AND slip_id LIKE ?", (day + "#%",)).fetchall()
     room = int(v.get("max_per_day", 6)) - len(have)
-    if room <= 0:
-        return 0
     me, lo, hi, mo = float(v.get("min_edge", 0.02)), float(v.get("min_p", 0.2)), float(v.get("max_p", 0.9)), float(v.get("max_odds", 6.0))
     found = []
     for c in cands.get("with_odds", []):
@@ -404,15 +404,23 @@ def save_value_scan(db, cfg, now, cands):
         if edge >= me and lo <= pm <= hi and c["odds"] <= mo:
             found.append((edge, c))
     n = 0
+    # Σκιώδες δελτίο αξίας (27/12/2026): 2 σκέλη από διαφορετικούς αγώνες, και τα δύο πάνω από τη δίκαιη τιμή Pinnacle· προτιμώνται τα πιο πιθανά
+    pair = []
+    for edge, c in sorted(found, key=lambda x: -x[1]["p_market"]):
+        if len(pair) < 2 and all(c["match_id"] != x["match_id"] for x in pair):
+            pair.append(c)
+    if len(pair) == 2:
+        db.save_slip(f"{day}#shadow_vduo", iso(now), "shadow_vduo", pair[0]["odds"] * pair[1]["odds"], pair[0]["p_market"] * pair[1]["p_market"], 1.0,
+                     [slim(c) for c in pair], keep_first=True, fresh_after=fresh_after)
     seen_m = set()
     for edge, c in sorted(found, key=lambda x: -x[0]):
-        k = (c["match_id"], c["market"], c.get("line"))
+        k = c["match_id"]                     # ένα στοίχημα ανά αγώνα (27/12/2026): πολλές γραμμές του ίδιου αγώνα δεν είναι ανεξάρτητα δείγματα
         if k in seen_m or n >= room:
             continue
         seen_m.add(k)
         sid = f"{day}#shadow_vscan:{c['match_id']}:{c['market']}:{c['selection']}:{c.get('line')}"
-        if any(r["slip_id"].startswith(f"{day}#shadow_vscan:{c['match_id']}:{c['market']}:") and r["slip_id"].endswith(f":{c.get('line')}") for r in have):
-            continue                      # ίδια αγορά/γραμμή του αγώνα έχει ήδη καταγραφεί (κλειδωμένη η πρώτη τιμή)
+        if any(f"#shadow_vscan:{c['match_id']}:" in r["slip_id"] for r in have):
+            continue                      # ο αγώνας έχει ήδη καταγραφεί (κλειδωμένη η πρώτη τιμή)
         if db.save_slip(sid, iso(now), "shadow_vscan", c["odds"], pm, 1.0, [slim(c)], keep_first=True, fresh_after=fresh_after) is not False:
             n += 1
     if n:

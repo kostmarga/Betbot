@@ -6,7 +6,7 @@
 Οικονομία κλήσεων (ΚΡΙΣΙΜΟ — λίγες κλήσεις):
   • Πριν από κάθε κλήση ρωτάμε το /account (δωρεάν). Αν μένουν λιγότερες από `reserve`, δεν κάνουμε τίποτα.
   • /markets (κατάλογος αγορών) μία φορά τον μήνα, αποθηκεύεται στη βάση.
-  • Ανά μέρα το πολύ 2 «γύροι» (πρωί/απόγευμα). Σε κάθε γύρο: 1 κλήση /odds-by-tournaments ανά 3 λίγκες, για ΕΝΑ πρακτορείο (Stoiximan).
+  • Ανά μέρα έως 3 «γύροι»: ο πρωινός πάντα, μεσημέρι/απόγευμα μόνο όταν περισσεύουν κλήσεις (βλ. round_allowed). Σε κάθε γύρο: 1 κλήση /odds-by-tournaments ανά 3 λίγκες, για ΕΝΑ πρακτορείο (Stoiximan).
   • Οι τιμές γράφονται στη βάση· οι υπόλοιπες εκτελέσεις της ημέρας διαβάζουν από εκεί χωρίς νέες κλήσεις.
 Αγορές: totals-corners και totals-bookings (πλήρης αγώνας) -> market CORNERS / CARDS, επιλογή OVER/UNDER, γραμμή = handicap.
 Σημείωση για τις κάρτες: τα πρακτορεία μετρούν «bookings» (π.χ. κίτρινη 1, κόκκινη 2)· η κρίση του bot χρησιμοποιεί την ίδια λογική.
@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import time
@@ -164,6 +165,19 @@ def parse_fixture_props(fx: dict, bookmaker: str, mmap: dict) -> list[dict]:
     return out
 
 
+def round_allowed(part: str, now, left: int, limit: int, need: int, reserve: int = 0) -> bool:
+    """Μοίρασμα των κλήσεων σε ΟΛΟ τον μήνα (28/12/2026: τον Δεκέμβριο τελείωσαν στις 17 και το bot έμεινε χωρίς τιμές Stoiximan/Pinnacle).
+    left/limit: σύνολο όλων των λογαριασμών· need: κλήσεις του γύρου. Ο πρωινός γύρος (πριν βγουν τα δελτία) τρέχει όσο υπάρχουν κλήσεις·
+    μεσημέρι/απόγευμα μόνο αν μετά τον γύρο μένει το αναλογικό μερίδιο για κάθε επόμενη ημέρα του μήνα."""
+    usable = left - reserve
+    if usable <= 0:
+        return False
+    if part == "am":
+        return True
+    dim = calendar.monthrange(now.year, now.month)[1]
+    return usable - need >= (dim - now.day) * (limit - reserve) / dim
+
+
 class OddsPapiCollector(Collector):
     name = "oddspapi"
 
@@ -240,24 +254,26 @@ class OddsPapiCollector(Collector):
             return f"ήδη έγινε ο γύρος {slot} · υπόλοιπα: " + ", ".join(f"λογαριασμός {a['n']}: {a['left']}" + ("" if a.get("ok", True) else " (ΔΕΝ διαβάζεται)") for a in info)
         if not info or not any(a.get("ok", True) for a in info):
             return "ΣΦΑΛΜΑ: δεν διαβάστηκε το όριο κλήσεων (/account)· έλεγξε το ODDSPAPI_KEY· καμία κλήση"
-        days_left = max(1, (31 - ctx.now.day))
         if key is None:
             return "όριο κλήσεων: " + ", ".join(f"λογαριασμός {a['n']}: μένουν {a['left']}" for a in info) + f" (αποθεματικό {reserve})· καμία κλήση"
-        tot_left = sum(a["left"] for a in info)
-        if tot_left / days_left < 2 and not slot.endswith("am"):
-            return f"εξοικονόμηση κλήσεων: {left} για {days_left} μέρες· παράλειψη γύρου {part}"
-        mmap = self._markets(ctx, key)
-        if not mmap:
-            return "χωρίς κατάλογο αγορών· καμία κλήση τιμών"
         top = sorted(by_lg, key=lambda l: -len(by_lg[l]))[:max_leagues]
         groups = []                       # ≤3 διοργανώσεις ανά κλήση και ΜΟΝΟ του ίδιου αθλήματος
         for sp in SPORT_ID:
             tl = [l for l in top if leagues[l]["sport"] == sp]
             groups += [tl[i:i + 3] for i in range(0, len(tl), 3)]
+        books = [bk for bk in (cc.get("bookmakers") or [cc.get("bookmaker", "stoiximan"), "pinnacle"]) if bk in BOOKS]
+        max_calls = min(max_calls, left - reserve)             # ποτέ πάνω από όσες έχει ο λογαριασμός
+        need = min(max_calls, len(groups) * len(books))
+        tot_left, tot_limit = sum(a["left"] for a in info), sum(a["limit"] for a in info)
+        if not round_allowed(part, ctx.now, tot_left, tot_limit, need, reserve * len(info)):
+            return f"εξοικονόμηση κλήσεων: μένουν {tot_left}/{tot_limit} για τον μήνα· παράλειψη γύρου {part}"
+        mmap = self._markets(ctx, key)
+        if not mmap:
+            return "χωρίς κατάλογο αγορών· καμία κλήση τιμών"
         fetched, calls, n_fx, n_rows, no_mkts, n_props = iso(ctx.now), 0, 0, 0, 0, 0
         per_book, notes = {}, []
         no_pin = set(cc.get("no_pinnacle") or [])          # λίγκες που το Pinnacle ΔΕΝ καλύπτει στο OddsPapi (τεστ 17/11/2026: Euroleague -> 404)
-        for book in [bk for bk in (cc.get("bookmakers") or [cc.get("bookmaker", "stoiximan"), "pinnacle"]) if bk in BOOKS]:
+        for book in books:
             for g0 in groups:
                 g = [l for l in g0 if not (book == "pinnacle" and l in no_pin)]
                 if not g:

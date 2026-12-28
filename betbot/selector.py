@@ -284,6 +284,10 @@ def _cand(ctx, key, p_model, odds_row=None, q=None, extra=None, blend=0.5):
     # ΤΙΜΗ ΔΕΛΤΙΟΥ = η τιμή του Stoiximan όπου υπάρχει (αυτή που παίζει ο χρήστης)· αλλιώς η καλύτερη που βρήκαμε. Η καλύτερη τιμή ΑΛΛΟΥ (π.χ. ψηλότερη σε πρακτορείο που
     # ο χρήστης δεν έχει) είναι ~5% πάνω από του Stoiximan και φούσκωνε τις αποδόσεις και το ROI (βρέθηκε 19/11/2026 με το δελτίο 12 σκελών)
     price = ((odds_row.get("stx_price") or odds_row.get("best_price") or odds_row["price"])) if odds_row else None
+    # Χωρίς τιμή Stoiximan η «καλύτερη τιμή» είναι από άλλο πρακτορείο: την κατεβάζουμε στο επίπεδο που δίνει συνήθως το Stoiximan (28/12/2026)
+    estimated = bool(price and not odds_row.get("stx_price") and str(odds_row.get("best_source") or "").endswith("_max"))
+    if estimated:
+        price = max(1.01, round(price * (1 - float((ctx.cfg.get("selection") or {}).get("max_price_haircut", 0))), 2))
     p = (blend * p_model + (1 - blend) * q) if (odds_row and q is not None) else p_model
     # ΠΛΑΦΟΝ ΑΙΣΙΟΔΟΞΙΑΣ ΜΟΝΤΕΛΟΥ (27/11/2026): όταν το δικό μας μοντέλο είναι ΠΙΟ αισιόδοξο από την αγορά κατά ≥4 μονάδες, τα σκέλη κέρδισαν
     # 51% έναντι 62% αναμενόμενου (n=61, z=−1.9, ROI μονό −23%)· όταν συμφωνεί ή είναι πιο συντηρητικό, βγαίνουν κανονικά. Άρα δεν «πιστεύουμε»
@@ -312,6 +316,8 @@ def _cand(ctx, key, p_model, odds_row=None, q=None, extra=None, blend=0.5):
         "warnings": [], "blocked": set(), "why": [],
     }
     notes, tail = [], []
+    if estimated:
+        notes.append(f"Τιμή: εκτίμηση για Stoiximan {price:.2f} (δεν έχουμε τη δική του σήμερα)· έλεγξέ την πριν παίξεις")
     if q is not None and key in (getattr(ctx, "sharp", None) or {}):
         qc = (getattr(ctx, "q_cons", None) or {}).get(key)
         notes.append(f"Βάση πιθανότητας: Pinnacle {q * 100:.0f}%" + (f" (μέσος όρος αγοράς {qc * 100:.0f}%)" if qc else "") + " — πρακτορείο αναφοράς")
@@ -411,6 +417,12 @@ def verdict_line(c, ctx):
     return out + "."
 
 
+def fresh_odds(rows, max_age_h, now) -> list:
+    """Κρύβει τιμές παλιότερες από το όριο της πηγής τους (`selection.odds_max_age_h`)· πηγές χωρίς όριο μένουν όπως είναι."""
+    lim = {src: iso(now - timedelta(hours=float(h))) for src, h in (max_age_h or {}).items()}
+    return [r for r in rows if r["fetched_at"] >= lim.get(r["source"], "")]
+
+
 def build_candidates(db, cfg, models, now):
     """Επιστρέφει dict: with_odds (λίστα), fair (λίστα χωρίς απόδοση), contexts (match_id -> ctx)."""
     sel_cfg = cfg["selection"]
@@ -437,11 +449,12 @@ def build_candidates(db, cfg, models, now):
     for m in upcoming:
         lg = leagues[m["league"]]
         ctx = MatchContext(m, lg, models, db, cfg)
-        odds = _best_odds(db.odds_for(m["match_id"]))
+        rows_now = fresh_odds(db.odds_for(m["match_id"]), sel_cfg.get("odds_max_age_h"), now)
+        odds = _best_odds(rows_now)
         q = _devig(odds) if odds else {}
         # Pinnacle = το «πιο ακριβές» πρακτορείο (τιμές κλεισίματος Pinnacle χρησιμοποιήθηκαν και στη βαθμονόμηση 15.910 αγώνων)· όπου έχουμε
         # πλήρη αγορά του, αυτό γίνεται η βάση της πιθανότητας· αλλιώς μένει η συναίνεση των πρακτορείων
-        pin = {(r["market"], r["selection"], r["line"]): r for r in db.odds_for(m["match_id"]) if r["source"] == "pinnacle"}
+        pin = {(r["market"], r["selection"], r["line"]): r for r in rows_now if r["source"] == "pinnacle"}
         ctx.q_cons = dict(q)
         ctx.sharp = _devig_full(pin) if pin else {}
         q.update(ctx.sharp)

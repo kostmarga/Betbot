@@ -45,6 +45,7 @@ class CountModel:
         self.global_mean = {1: 1.0, 0: 1.0}
         self.ref = {}                       # διαιτητής -> (συντελεστής, ματς, μ.ο.)
         self.phi = 1.2
+        self.level = 1.0                    # διόρθωση γενικού επιπέδου (πρόσφατα πραγματικά / αναμενόμενα)
         self.n_rows = 0
 
     def key(self, n):
@@ -127,7 +128,27 @@ class CountModel:
             mus.append(sum(mu))
             res.append((h[self.col] + a[self.col] - sum(mu)) ** 2)
         self.phi = float(np.clip(np.mean(res) / max(np.mean(mus), 1e-6), 1.0, 3.0))
+        self.level = self._level(games, now)
         return self
+
+    def _level(self, games, now):
+        """Πόσα γίνονται τελευταία σε σχέση με όσα περιμένει το μοντέλο, σε ΟΛΟΥΣ τους αγώνες (config: counts.level). Χωρίς ρύθμιση: 1."""
+        lv = (self.cfg.get("level") or {}).get(self.metric)
+        if not lv:
+            return 1.0
+        act = exp = sw = 0.0
+        for h, a, _ in games:
+            age = (now - parse_iso(h["kickoff"])).total_seconds() / 86400
+            if age > 200:
+                continue
+            w = 0.5 ** (age / lv["half_life_days"])
+            act += w * (h[self.col] + a[self.col])
+            exp += w * sum(self._exp(h["team"], a["team"], h["league"], h.get("referee")))
+            sw += w
+        if sw <= 0:
+            return 1.0
+        prior = lv["shrink_games"] * exp / sw
+        return (act + prior) / (exp + prior)
 
     def _exp(self, home, away, league, referee=None):
         hk, ak = self.key(home), self.key(away)
@@ -138,7 +159,7 @@ class CountModel:
         if self.metric == "cards" and referee and referee in self.ref:
             f = self.ref[referee][0]
             eh, ea = eh * f, ea * f
-        return eh, ea
+        return eh * self.level, ea * self.level
 
     def known(self, team, min_games):
         return len(self.raw.get(self.key(team), [])) >= min_games

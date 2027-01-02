@@ -648,7 +648,7 @@ def strongest_slip(cands, bc, cfg):
         legs.append(c)
     if len(legs) < bc.get("min_legs", 2):
         return None
-    legs.sort(key=lambda l: l["kickoff"])
+    legs = [dict(l, pin_ok=bool(l.get("q_sharp") and (l.get("edge") or 0) >= 0)) for l in sorted(legs, key=lambda l: l["kickoff"])]
     total = math.prod(l["odds"] for l in legs)
     from . import learn
     p, p_ind = learn.slip_probability(legs, cfg)

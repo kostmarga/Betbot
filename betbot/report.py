@@ -2020,7 +2020,10 @@ def render_html(cfg, now, lists, cands, moves, hist_by_list, notes, clv=None, pl
         _v = view("top2" + sfx, lists["top2"]["slip"])
         sec["top2"] = P.slip_block(_v, "🎯 Top2 (2 πιο δυνατά παιχνίδια)", br["unit"], lock_note(_v))
         _v = view("best" + sfx, lists["best"]["slip"])
-        sec["best"] = P.slip_block(_v, "💪 Τα πιο δυνατά (όλα τα δυνατά σκέλη της ημέρας)", br["lottery_stake"], lock_note(_v))
+        _bs = _v
+        _bn = (f"<p class='muted'>Πιθανότητα να βγει ολόκληρο το δελτίο: ~{_bs['p_win'] * 100:.0f}% ({len(_bs['legs'])} σκέλη). "
+               f"Σκέλη με τιμή ≥ δίκαιη Pinnacle: {sum(1 for l in _bs['legs'] if l.get('pin_ok'))}/{len(_bs['legs'])}. Κάθε σκέλος μετριέται και ως μονό στο παρασκήνιο.</p>") if _bs else ""
+        sec["best"] = P.slip_block(_v, "💪 Τα πιο δυνατά (όλα τα δυνατά σκέλη της ημέρας)", br["lottery_stake"], _bn + lock_note(_v))
         _v = view("duo" + sfx, lists["duo"]["slip"])
         sec["duo"] = P.slip_block(_v, "🎲 Δίδυμο 5–10 (2 αγώνες)", br["lottery_stake"], _lot_note(lists["duo"]["slip"]) + lock_note(_v))
         _v = view("x100" + sfx, lists["x100"]["slip"])

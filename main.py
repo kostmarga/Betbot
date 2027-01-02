@@ -30,7 +30,7 @@ from betbot.models import BasketballModel, CountModel, FootballModel, PlayerMode
 from betbot.util import iso, log
 
 SLIM_KEYS = ("match_id", "league", "league_name", "sport", "kickoff", "home", "away", "market",
-             "selection", "line", "label", "odds", "p_model", "p_market", "q_sharp", "p", "p_raw", "p_base", "learn", "cal", "min_play", "verdict", "edge", "family", "best_source", "why", "form_home", "form_away", "warnings")
+             "selection", "line", "label", "odds", "p_model", "p_market", "q_sharp", "p", "p_raw", "p_base", "learn", "cal", "min_play", "verdict", "edge", "pin_ok", "family", "best_source", "why", "form_home", "form_away", "warnings")
 
 
 def load_cfg(path="config.yaml"):
@@ -229,7 +229,7 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
 
     # ΣΕΙΡΑ ΠΡΟΤΕΡΑΙΟΤΗΤΑΣ: πρώτα το Safe (σκέλη ≥75%, τα πιο σίγουρα), μετά το Προτεινόμενο, Over κ.λπ.· τα λαχεία παίρνουν ό,τι αγώνες απομένουν
     early = early_batch(cfg, now)
-    for lid in ("morning", "safe", "recommended", "top2", "overs", "btts", "nba_pts", "x10", "x30", "x100", "duo"):
+    for lid in ("morning", "safe", "recommended", "top2", "best", "overs", "btts", "nba_pts", "x10", "x30", "x100", "duo"):
         if early and lid != "morning":
             continue                          # πριν τις 09:00 βγαίνουν μόνο τα πρωινά δελτία
         lc_ = cfg["lists"].get(lid) or {}
@@ -247,6 +247,11 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
         sl = pick(lid, sl, lid)
         if sl:
             put(lid, sl)
+            if lid == "best":
+                # Κάθε σκέλος και ως ΜΟΝΟ (1€, σκιώδες, μόνο για μέτρηση): καθαρότερο από το συνδυαστικό. pin_ok = η τιμή ≥ δίκαιη τιμή Pinnacle
+                for k, l in enumerate(sl["legs"], 1):
+                    db.save_slip(f"{day}#shadow_best1_{k}{suffix}", created, f"shadow_best1{suffix}", l["odds"], l["p"], stake, [slim(l)],
+                                 keep_first=True, fresh_after=fresh_after)
     # Κατηγορίες χωρίς απόδοση πρακτορείου: η «απόδοση» του δελτίου είναι η ελάχιστη (δίκαιη) απόδοση «παίξ' το αν ≥»
     for fam in ("corners", "cards", "throw_ins", "players"):
         if early:

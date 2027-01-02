@@ -229,7 +229,7 @@ def save_lists(db, cfg, now, lists, suffix="", cands=None, cfg_t=None):
 
     # ΣΕΙΡΑ ΠΡΟΤΕΡΑΙΟΤΗΤΑΣ: πρώτα το Safe (σκέλη ≥75%, τα πιο σίγουρα), μετά το Προτεινόμενο, Over κ.λπ.· τα λαχεία παίρνουν ό,τι αγώνες απομένουν
     early = early_batch(cfg, now)
-    for lid in ("morning", "safe", "recommended", "top2", "overs", "btts", "nba_pts", "x10", "x30", "x100", "duo"):
+    for lid in ("morning", "safe", "recommended", "top2", "best", "overs", "btts", "nba_pts", "x10", "x30", "x100", "duo"):
         if early and lid != "morning":
             continue                          # πριν τις 09:00 βγαίνουν μόνο τα πρωινά δελτία
         lc_ = cfg["lists"].get(lid) or {}

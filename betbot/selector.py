@@ -628,6 +628,35 @@ def build_slip(cands, lo, hi, min_legs, max_legs, cfg, exclude=frozenset(), max_
             "p_market": math.prod(pq) if len(pq) == len(legs) else None, "ev": p * total - 1}
 
 
+def strongest_slip(cands, bc, cfg):
+    """Όλα τα δυνατά σκέλη της ημέρας σε ένα δελτίο: το πιο πιθανό σκέλος ανά αγώνα, από το πιο πιθανό προς το λιγότερο, χωρίς εύρος απόδοσης.
+    Όρια μόνο για διασπορά (ανά λίγκα, μπάσκετ) και `max_legs`. Δεν βγαίνει δελτίο αν τα σκέλη είναι λιγότερα από `min_legs`."""
+    best = {}
+    for c in cands:
+        if c.get("odds") and (c["match_id"] not in best or c["p"] > best[c["match_id"]]["p"]):
+            best[c["match_id"]] = c
+    legs, per_lg, basket = [], defaultdict(int), 0
+    for c in sorted(best.values(), key=lambda c: -c["p"]):
+        if len(legs) >= bc.get("max_legs", 10):
+            break
+        if per_lg[c["league"]] >= cfg["selection"]["max_legs_per_league"]:
+            continue
+        if c["sport"] in US_SPORTS and basket >= bc.get("max_basketball_legs", 2):
+            continue
+        per_lg[c["league"]] += 1
+        basket += c["sport"] in US_SPORTS
+        legs.append(c)
+    if len(legs) < bc.get("min_legs", 2):
+        return None
+    legs.sort(key=lambda l: l["kickoff"])
+    total = math.prod(l["odds"] for l in legs)
+    from . import learn
+    p, p_ind = learn.slip_probability(legs, cfg)
+    pq = [l["p_market"] for l in legs if l["p_market"]]
+    return {"legs": legs, "total_odds": total, "p_win": p, "p_ind": p_ind,
+            "p_market": math.prod(pq) if len(pq) == len(legs) else None, "ev": p * total - 1}
+
+
 def tier_cfg(cfg, tier):
     """Αντίγραφο του config για επίπεδο ρίσκου (strong/balanced/bold): μετατοπίζει το `min_leg_prob` κάθε λίστας
     και εφαρμόζει τις ειδικές τιμές του `tiers.<tier>` (π.χ. άλλο εύρος απόδοσης). balanced = το config όπως είναι."""
@@ -638,7 +667,7 @@ def tier_cfg(cfg, tier):
     c = copy.deepcopy(cfg)
     d = float(t.get("leg_prob_delta", 0))
     for name, lst in c["lists"].items():
-        if name in ("x10", "x30", "x100", "duo", "top2", "morning"):
+        if name in ("x10", "x30", "x100", "duo", "top2", "best", "morning"):
             continue            # λαχεία: το όριο σκέλους ΔΕΝ χαλαρώνει στο «Χαμηλή πιθανότητα» (28/11/2026: δελτίο 100+ με σκέλη ~58% δεν ήταν «safe»)
         if isinstance(lst, dict) and "min_leg_prob" in lst:
             lst["min_leg_prob"] = round(min(0.92, max(0.45, lst["min_leg_prob"] + d)), 3)
@@ -710,6 +739,15 @@ def build_lists(cands: dict, cfg, exclude=None, exclude_things=None, against=Non
         out["top2"] = {"slip": build_slip(tpool, tc["min_total"], tc["max_total"], tc["min_legs"], tc["max_legs"], cfg, max_basket=max(tc.get("max_basketball_legs", 1), 2 if thin else 0))}
     else:
         out["top2"] = {"slip": None}
+
+    # 💪 Τα πιο δυνατά (2/1/2027, αίτημα χρήστη): ΧΩΡΙΣ στόχο απόδοσης. Από ΟΛΟΥΣ τους αγώνες κρατάμε μόνο τα πολύ δυνατά σκέλη (ένα ανά αγώνα, το πιο πιθανό)
+    bc_ = L.get("best")
+    if bc_ and bc_.get("enabled", True):
+        bpool = [c for c in ok if not_blocked(c, "recommended") and c["p"] >= bc_["min_leg_prob"] and (c["edge"] or 0) >= bc_.get("min_edge", -1)
+                 and c["odds"] <= bc_.get("max_leg_odds", 99)]
+        out["best"] = {"slip": strongest_slip(bpool, bc_, cfg)}
+    else:
+        out["best"] = {"slip": None}
 
     # 🛡️ Safe: μεμονωμένα με την υψηλότερη πιθανότητα
     sc = L["safe"]
